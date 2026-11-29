@@ -7,10 +7,11 @@ your browser.
 See [CLAUDE.md](CLAUDE.md) for the stack, APIs, environment variables and workflow.
 
 ## Run locally
-Requires Node.js 20+.
+The front end is static files in `public/`:
 
 ```bash
-node dev-server.js
+python3 -m http.server 4173 -d public
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:4173. (Once the `/api` functions land, `node dev-server.js`
+will run both; that needs Node.js 20+.)

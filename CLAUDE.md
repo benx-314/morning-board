@@ -15,7 +15,9 @@ accounts / cross-device sync.
 - **Caching:** API responses set `Cache-Control: s-maxage=…, stale-while-revalidate=…`
   so Vercel's CDN absorbs repeat requests. The browser also caches the last result per
   widget so the page paints instantly.
-- **Local dev:** `node dev-server.js` serves `public/` and runs `api/*.js` like Vercel.
+- **Local dev:** until the `/api` functions exist, `python3 -m http.server 4173 -d public`
+  (also in `.claude/launch.json` as "static"). Once they exist, `node dev-server.js`
+  serves `public/` and runs `api/*.js` like Vercel (needs Node 20+).
 
 ## Widgets
 Client-only: greeting + clock, to-do, note / quote, countdown.

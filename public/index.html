@@ -13,6 +13,7 @@
 </head>
 <body>
   <div class="bg" aria-hidden="true">
+    <div class="bg-blur">
     <div class="haze">
       <span class="haze-blob haze-blue-1"></span>
       <span class="haze-blob haze-orange-1"></span>
@@ -21,18 +22,22 @@
     </div>
     <canvas id="dust-glow" class="dust-glow"></canvas>
     <canvas id="dust" class="dust"></canvas>
+    </div>
   </div>
 
-  <header class="topbar">
-    <h1 class="brand"><span class="brand-sun" aria-hidden="true"></span>Morning Board</h1>
-    <div class="topbar-actions">
-      <button type="button" class="btn btn-primary" id="add-widget">+ Add widget</button>
-    </div>
-  </header>
-
+  <h1 class="sr-only">Morning Board</h1>
   <main id="grid" class="grid" aria-label="Widgets"></main>
 
-  <p id="empty" class="empty" hidden>Your board is empty. Use <strong>+ Add widget</strong> to start.</p>
+  <p id="empty" class="empty" hidden>Press and hold anywhere to add widgets.</p>
+
+  <div id="edit-bar" class="edit-bar" hidden>
+    <button type="button" class="btn" id="add-widget">+ Add widget</button>
+    <button type="button" class="btn btn-primary" id="edit-done">Done</button>
+  </div>
+
+  <div id="hold-ring" class="hold-ring" aria-hidden="true" hidden>
+    <svg viewBox="0 0 80 80"><circle class="ring-track" cx="40" cy="40" r="32"/><circle class="ring-fill" cx="40" cy="40" r="32"/></svg>
+  </div>
 
   <dialog id="picker" class="dialog" aria-labelledby="picker-title">
     <form method="dialog" class="dialog-inner">
@@ -60,7 +65,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" defer></script>
   <script type="module" src="js/app.js"></script>
   <script type="module" src="js/background.js"></script>
 </body>

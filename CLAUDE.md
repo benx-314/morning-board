@@ -9,6 +9,13 @@ accounts / cross-device sync.
 - **Front end:** plain HTML + CSS + vanilla JS (ES modules), no build step. Lives in
   `public/`. Dark theme by default; must work on phones with no horizontal scroll.
   - Drag-to-reorder: SortableJS from a pinned CDN version.
+  - Theme: `public/js/theme.js` sets `data-theme` on `<html>` from the time of day
+    (light/white 07:00–18:59, dark/black otherwise). `?theme=light|dark` forces one
+    for testing. Colours are CSS tokens in `:root` / `:root[data-theme="light"]`.
+  - Background: `public/js/background.js` draws blue/orange dust on two canvases
+    (grains + a blurred low-res glow) following a curl-noise flow; pointer movement
+    stirs it. CSS haze blobs drift behind it. Respects `prefers-reduced-motion`.
+    Widget cards are frosted glass (`backdrop-filter`).
 - **Back end:** Vercel serverless functions in `api/` (Node). Every call to an outside
   API (weather, news, Claude, calendar) goes through these. API keys are read from
   environment variables and must **never** reach the browser.

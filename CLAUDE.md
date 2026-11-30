@@ -8,14 +8,22 @@ accounts / cross-device sync.
 ## Stack
 - **Front end:** plain HTML + CSS + vanilla JS (ES modules), no build step. Lives in
   `public/`. Dark theme by default; must work on phones with no horizontal scroll.
-  - Drag-to-reorder: SortableJS from a pinned CDN version.
-  - Theme: `public/js/theme.js` sets `data-theme` on `<html>` from the time of day
-    (light/white 07:00–18:59, dark/black otherwise). `?theme=light|dark` forces one
-    for testing. Colours are CSS tokens in `:root` / `:root[data-theme="light"]`.
+  - No header: the page is only the widget grid. **Press and hold anywhere** (not on a
+    control) for ~0.9 s: a light ring fills clockwise from 12 o'clock, then edit mode
+    opens. Edit mode shows snap cells, per-card size (S/M/L), settings and remove, and
+    a bottom bar with "+ Add widget" and "Done" (Esc or another hold also exits).
+  - Layout: 4-column grid; each widget stores a cell `x, y`. Sizes: small 1×1,
+    medium 2×1, large 2×2. Dropping onto occupied cells moves the others to the
+    nearest free cell; empty rows are removed. Under 961 px wide, widgets flow in
+    reading order and dragging reorders them. Arrow keys move a focused card.
+  - Theme: `public/js/theme.js` sets `data-theme` on `<html>`: light/white between
+    sunrise and sunset, dark/black otherwise. Uses saved coordinates in
+    `localStorage["morningboard:coords"]` if a widget stored them, else estimates from
+    the time zone. `?theme=light|dark` forces one for testing.
   - Background: `public/js/background.js` draws blue/orange dust on two canvases
-    (grains + a blurred low-res glow) following a curl-noise flow; pointer movement
-    stirs it. CSS haze blobs drift behind it. Respects `prefers-reduced-motion`.
-    Widget cards are frosted glass (`backdrop-filter`).
+    (grains + a low-res glow) following a curl-noise flow; pointer movement stirs it.
+    Both canvases are CSS-blurred. CSS haze blobs drift behind. Respects
+    `prefers-reduced-motion`. Widget cards are frosted glass (`backdrop-filter`).
 - **Back end:** Vercel serverless functions in `api/` (Node). Every call to an outside
   API (weather, news, Claude, calendar) goes through these. API keys are read from
   environment variables and must **never** reach the browser.

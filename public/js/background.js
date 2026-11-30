@@ -7,8 +7,8 @@
 // - Moving the pointer pushes velocity into a coarse grid that slowly decays;
 //   particles ease toward that velocity, so the dust stirs like water.
 // - Each grain is drawn as a short streak along its velocity; a second, quarter-size
-//   canvas draws the same grains as soft dots and is blurred by CSS, so dense areas
-//   glow as clouds.
+//   canvas draws the same grains as soft dots. CSS blurs both layers, so the dust
+//   reads as soft out-of-focus light and dense areas glow as clouds.
 // - With prefers-reduced-motion the field is drawn once and left still.
 
 const canvas = document.getElementById('dust');
@@ -60,7 +60,7 @@ function start() {
   const STIR_DECAY = 0.955;     // per frame
   const STIR_MAX = 9;
   const EASE = 0.06;            // how quickly particles follow the field (lower = more inertia)
-  const STREAK = 3.2;           // streak length, in frames of motion
+  const STREAK = 5;             // streak length, in frames of motion
   const GLOW_SCALE = 0.25;      // glow canvas resolution
 
   // [grain dim, grain bright, glow] per colour.
@@ -182,7 +182,7 @@ function start() {
     for (let col = 0; col < 2; col++) {
       gctx.fillStyle = pal[col][2];
       for (let i = 0; i < n; i++) {
-        if (color[i] === col) gctx.fillRect(px[i] - 10, py[i] - 10, 20, 20);
+        if (color[i] === col) gctx.fillRect(px[i] - 14, py[i] - 14, 28, 28);
       }
     }
 
@@ -193,7 +193,7 @@ function start() {
     for (let col = 0; col < 2; col++) {
       for (let b = 0; b < 2; b++) {
         ctx.strokeStyle = pal[col][b];
-        ctx.lineWidth = b ? 2 : 1.2;
+        ctx.lineWidth = b ? 5 : 3;
         ctx.beginPath();
         for (let i = 0; i < n; i++) {
           if (color[i] !== col || big[i] !== b) continue;

@@ -6,13 +6,18 @@
 //   fields: [{ key, label, type: 'text'|'textarea'|'select'|'date'|'checkbox', options? }],
 //   initialState?: () => ({ ... }),
 //   render(body, widget, api) -> optional cleanup function
+//   panel?(body, widget, api) -> optional cleanup; opened with api.openPanel() as a
+//     centred popup over the blurred board (journal, drawing)
 // }
 // api.setState(patch) merges into widget.state and saves.
 import greeting from './greeting.js';
 import todo from './todo.js';
 import note from './note.js';
 import countdown from './countdown.js';
+import journal from './journal.js';
+import drawing from './drawing.js';
+import checklist from './checklist.js';
 
-export const WIDGETS = [greeting, todo, note, countdown];
+export const WIDGETS = [greeting, checklist, todo, journal, drawing, note, countdown];
 
 export const byType = Object.fromEntries(WIDGETS.map((w) => [w.type, w]));

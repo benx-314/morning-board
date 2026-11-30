@@ -36,7 +36,10 @@ accounts / cross-device sync.
   serves `public/` and runs `api/*.js` like Vercel (needs Node 20+).
 
 ## Widgets
-Client-only: greeting + clock, to-do, note / quote, countdown.
+Client-only: greeting + clock, to-do, note / quote, countdown, daily checklist
+(items in settings, ticks reset at local midnight, all-done note + confetti),
+journal and drawing (one entry / picture per day; clicking the card opens a centred
+popup over the blurred board; drawings are saved as WebP, last 30 days kept).
 Server-backed: weather (Open-Meteo), news (RSS feeds, optional Guardian API),
 AI headlines (Claude + web search), agenda (private ICS URL), morning brief / day
 debrief (Claude, from a summary of the other widgets).

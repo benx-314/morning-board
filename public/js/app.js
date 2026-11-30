@@ -130,7 +130,12 @@ board.widgets = board.widgets
   board.version = 2;
 }
 
-const persist = () => saveBoard(board);
+let warnedFull = false;
+const persist = () => {
+  if (saveBoard(board) || warnedFull) return;
+  warnedFull = true;
+  showToast('Browser storage is full, so recent changes may not be saved.');
+};
 const find = (id) => board.widgets.find((w) => w.id === id);
 const cardFor = (id) => grid.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
 
@@ -147,6 +152,7 @@ function renderBody(widget, card) {
       persist();
     },
     openSettings: () => openSettings(widget.id),
+    openPanel: () => openPanel(widget.id),
   };
   try {
     const cleanup = byType[widget.type].render(body, widget, api);
@@ -284,7 +290,7 @@ function cancelHold() {
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !e.isPrimary) return;
   if (document.querySelector('dialog[open]')) return;
-  if (e.target.closest('input, textarea, select, button, a, label, [contenteditable], .edit-bar, .toast')) return;
+  if (e.target.closest('input, textarea, select, button:not([data-hold-ok]), a, label, [contenteditable], .edit-bar, .toast')) return;
   if (editing && e.target.closest('.card')) return; // that's a drag
   cancelHold();
   hold = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -303,7 +309,10 @@ document.addEventListener('pointerdown', (e) => {
     document.body.classList.remove('holding');
     if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12);
     setTimeout(() => { if (!hold) { ring.hidden = true; ring.classList.remove('filling', 'done'); } }, 260);
-    if (was) setEditing(!editing);
+    if (was) {
+      swallowNextClick();
+      setEditing(!editing);
+    }
   }, HOLD_DELAY + HOLD_FILL);
 });
 document.addEventListener('pointermove', (e) => {
@@ -545,6 +554,66 @@ settingsForm.addEventListener('submit', (e) => {
   renderBody(widget, cardFor(widget.id));
   settingsDialog.close();
 });
+
+// ---------- popup panel (journal, drawing, ...) ----------
+
+const panel = document.getElementById('panel');
+const panelBody = document.getElementById('panel-body');
+let panelState = null; // { id, cleanup }
+
+function openPanel(id) {
+  const widget = find(id);
+  const def = byType[widget.type];
+  if (!def.panel || editing) return;
+  closePanel();
+  document.getElementById('panel-title').textContent = def.panelTitle?.(widget) || def.title;
+  panel.dataset.type = widget.type;
+  panelBody.replaceChildren();
+  const api = {
+    setState(patch) {
+      widget.state = { ...widget.state, ...patch };
+      persist();
+    },
+    setTitle: (t) => { document.getElementById('panel-title').textContent = t; },
+    close: () => panel.close(),
+  };
+  const cleanup = def.panel(panelBody, widget, api);
+  panelState = { id, cleanup };
+  panel.showModal();
+}
+
+function closePanel() {
+  if (!panelState) return;
+  const { id, cleanup } = panelState;
+  panelState = null;
+  try { cleanup?.(); } catch (err) { console.error(err); }
+  panelBody.replaceChildren();
+  const w = find(id);
+  const card = w && cardFor(id);
+  if (card) renderBody(w, card); // refresh the preview on the board
+}
+
+panel.addEventListener('close', closePanel);
+// Close on a click outside the popup, but not when a drawing stroke merely ends out there.
+let downOnBackdrop = false;
+panel.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === panel; });
+panel.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]') || (e.target === panel && downOnBackdrop)) panel.close();
+});
+
+// After a completed hold, the release would also count as a click; ignore that one click.
+// The guard lasts until shortly after the pointer is released, however long that takes.
+function swallowNextClick() {
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); remove(); };
+  const release = () => setTimeout(remove, 50);
+  const remove = () => {
+    document.removeEventListener('click', stop, { capture: true });
+    document.removeEventListener('pointerup', release, { capture: true });
+  };
+  document.addEventListener('click', stop, { capture: true });
+  document.addEventListener('pointerup', release, { capture: true, once: true });
+  setTimeout(remove, 10_000); // safety net
+}
 
 settingsDialog.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]') || e.target === settingsDialog) settingsDialog.close();

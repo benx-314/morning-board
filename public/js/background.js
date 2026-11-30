@@ -7,8 +7,8 @@
 // - Moving the pointer pushes velocity into a coarse grid that slowly decays;
 //   particles ease toward that velocity, so the dust stirs like water.
 // - Each grain is drawn as a short streak along its velocity; a second, quarter-size
-//   canvas draws the same grains as soft dots. CSS blurs both layers, so the dust
-//   reads as soft out-of-focus light and dense areas glow as clouds.
+//   canvas draws the same grains as soft dots. A single CSS blur filter covers the
+//   whole background, so only soft moving light is visible, never individual specks.
 // - With prefers-reduced-motion the field is drawn once and left still.
 
 const canvas = document.getElementById('dust');
@@ -70,8 +70,8 @@ function start() {
       ['rgba(255,150,60,0.6)', 'rgba(255,210,150,0.95)', 'rgba(255,110,20,0.3)'],   // orange
     ],
     light: [
-      ['rgba(40,100,235,0.45)', 'rgba(20,70,210,0.8)', 'rgba(40,110,255,0.12)'],
-      ['rgba(245,120,30,0.5)', 'rgba(225,95,10,0.85)', 'rgba(255,130,30,0.13)'],
+      ['rgba(40,100,235,0.45)', 'rgba(20,70,210,0.8)', 'rgba(40,110,255,0.22)'],
+      ['rgba(245,120,30,0.5)', 'rgba(225,95,10,0.85)', 'rgba(255,130,30,0.24)'],
     ],
   };
 
@@ -88,7 +88,7 @@ function start() {
   let theme = document.documentElement.dataset.theme || 'dark';
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dpr = 1; // the whole background is blurred, so extra resolution would be wasted
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);

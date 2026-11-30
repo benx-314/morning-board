@@ -22,7 +22,8 @@ accounts / cross-device sync.
     the time zone. `?theme=light|dark` forces one for testing.
   - Background: `public/js/background.js` draws blue/orange dust on two canvases
     (grains + a low-res glow) following a curl-noise flow; pointer movement stirs it.
-    Both canvases are CSS-blurred. CSS haze blobs drift behind. Respects
+    One CSS `filter: blur()` on `.bg-blur` covers the whole background (haze + both
+    canvases), so no individual specks are visible. Respects
     `prefers-reduced-motion`. Widget cards are frosted glass (`backdrop-filter`).
 - **Back end:** Vercel serverless functions in `api/` (Node). Every call to an outside
   API (weather, news, Claude, calendar) goes through these. API keys are read from

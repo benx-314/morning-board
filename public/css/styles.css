@@ -41,7 +41,7 @@
   --danger: #d6345a;
   --ok: #3f9a2a;
   --shadow: 0 10px 40px rgba(20, 30, 60, .1);
-  --haze-opacity: .2;
+  --haze-opacity: .42;
   color-scheme: light;
 }
 
@@ -68,6 +68,13 @@ body {
   pointer-events: none;
   overflow: hidden;
 }
+/* One blur filter over the whole background (haze + dust), like a lens out of focus. */
+.bg-blur {
+  position: absolute;
+  inset: 0;
+  filter: blur(var(--bg-blur, 42px));
+  transform: translateZ(0);
+}
 .grid, .empty { position: relative; z-index: 1; }
 
 .haze { position: absolute; inset: 0; opacity: var(--haze-opacity); transition: opacity 1.2s ease; }
@@ -89,8 +96,6 @@ body {
 @keyframes drift-c { to { transform: translate(-14vmax, -18vmax) scale(1.1); } }
 
 .dust, .dust-glow { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
-.dust { filter: blur(5px); }
-.dust-glow { filter: blur(30px); }
 :root[data-theme="light"] .dust,
 :root[data-theme="light"] .dust-glow { mix-blend-mode: multiply; }
 

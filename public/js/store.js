@@ -17,7 +17,9 @@ export function loadBoard() {
 export function saveBoard(board) {
   try {
     localStorage.setItem(KEY, JSON.stringify(board));
+    return true;
   } catch {
     // Storage unavailable or full: the board still works for this visit.
+    return false;
   }
 }

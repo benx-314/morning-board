@@ -3,14 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
   <title>Morning Board</title>
   <meta name="description" content="A widget dashboard for your morning brief and day debrief.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='8' fill='%23f5b84c'/%3E%3Crect x='2' y='24' width='28' height='4' rx='2' fill='%237aa2f7'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/styles.css">
+  <script src="js/theme.js"></script>
 </head>
 <body>
+  <div class="bg" aria-hidden="true">
+    <div class="haze">
+      <span class="haze-blob haze-blue-1"></span>
+      <span class="haze-blob haze-orange-1"></span>
+      <span class="haze-blob haze-blue-2"></span>
+      <span class="haze-blob haze-orange-2"></span>
+    </div>
+    <canvas id="dust-glow" class="dust-glow"></canvas>
+    <canvas id="dust" class="dust"></canvas>
+  </div>
+
   <header class="topbar">
     <h1 class="brand"><span class="brand-sun" aria-hidden="true"></span>Morning Board</h1>
     <div class="topbar-actions">
@@ -50,5 +62,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" defer></script>
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/background.js"></script>
 </body>
 </html>

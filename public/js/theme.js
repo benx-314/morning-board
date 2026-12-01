@@ -69,6 +69,12 @@
     document.dispatchEvent(new CustomEvent('themechange', { detail: theme }));
   }
 
+  // Widget glass style from board settings, applied before first paint.
+  try {
+    var prefs = JSON.parse(localStorage.getItem('morningboard:prefs') || '{}');
+    root.dataset.glass = prefs && prefs.glass === 'liquid' ? 'liquid' : 'frosted';
+  } catch (e) { root.dataset.glass = 'frosted'; }
+
   window.MorningTheme = { apply: apply, sunTimes: sunTimes, location: location };
   apply();
   setInterval(apply, 60 * 1000);

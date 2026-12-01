@@ -3,15 +3,15 @@ import { loadBoard, saveBoard } from './store.js';
 import { WIDGETS, byType } from './widgets/index.js';
 
 // ---------- layout model ----------
-// The board is a 4-column grid. Each widget has a cell position (x, y) and a size:
-//   small = 1×1, medium = 2×1, large = 2×2 (columns × rows).
+// The board is a 4-column grid. Each widget has a cell position (x, y) and a size in
+// cells (w columns × h rows, from 1×1 up to 4×4), picked in the widget's settings.
+// Widgets declare a starting preset: small = 1×1, medium = 2×1, large = 2×2.
 // On wide screens widgets sit exactly at their cells (gaps allowed). On narrower
 // screens they flow in reading order (by y, then x).
 const COLS = 4;
-const SIZES = ['small', 'medium', 'large'];
-const SIZE_LABELS = { small: 'S', medium: 'M', large: 'L' };
-const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large' };
-const DIMS = { small: [1, 1], medium: [2, 1], large: [2, 2] };
+const MAX_ROWS = 4;
+const PRESETS = { small: [1, 1], medium: [2, 1], large: [2, 2] };
+const PREFS_KEY = 'morningboard:prefs';
 const HOLD_DELAY = 120;  // ms before the ring appears (so ordinary clicks show nothing)
 const HOLD_FILL = 800;   // ms for the ring to fill
 
@@ -30,7 +30,23 @@ const wide = window.matchMedia('(min-width: 961px)');
 const cleanups = new Map(); // widget id -> cleanup fn
 let editing = false;
 
-const dims = (w) => DIMS[w.size];
+const dims = (w) => [w.w, w.h];
+const clampDims = (cw, ch) => [
+  Math.max(1, Math.min(COLS, Math.round(cw) || 1)),
+  Math.max(1, Math.min(MAX_ROWS, Math.round(ch) || 1)),
+];
+
+// Small line icons (fixed markup, no user data).
+const ICONS = {
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg>',
+};
+function icon(name) {
+  const t = document.createElement('template');
+  t.innerHTML = ICONS[name];
+  return t.content.firstElementChild;
+}
 const byReadingOrder = (a, b) => a.y - b.y || a.x - b.x;
 
 function overlaps(a, b) {
@@ -99,7 +115,8 @@ function makeWidget(type) {
   return {
     id: uid(),
     type,
-    size: def.defaultSize,
+    w: (PRESETS[def.defaultSize] || PRESETS.small)[0],
+    h: (PRESETS[def.defaultSize] || PRESETS.small)[1],
     x: 0,
     y: 0,
     settings: { ...def.defaults },
@@ -116,12 +133,19 @@ function defaultBoard() {
 let board = loadBoard() || defaultBoard();
 board.widgets = board.widgets
   .filter((w) => byType[w.type])
-  .map((w) => ({
-    ...w,
-    size: SIZES.includes(w.size) ? w.size : byType[w.type].defaultSize,
-    settings: { ...byType[w.type].defaults, ...w.settings },
-    state: w.state || (byType[w.type].initialState?.() ?? {}),
-  }));
+  .map(({ size, ...w }) => {
+    // Older saves stored a named size (small / medium / large) instead of w × h.
+    const [cw, ch] = Number.isFinite(w.w) && Number.isFinite(w.h)
+      ? clampDims(w.w, w.h)
+      : PRESETS[size] || PRESETS[byType[w.type].defaultSize] || PRESETS.small;
+    return {
+      ...w,
+      w: cw,
+      h: ch,
+      settings: { ...byType[w.type].defaults, ...w.settings },
+      state: w.state || (byType[w.type].initialState?.() ?? {}),
+    };
+  });
 {
   // Older saves have no positions, or positions that no longer fit: re-pack in saved order.
   const valid = board.widgets.every((w, i) =>
@@ -165,19 +189,12 @@ function renderBody(widget, card) {
 
 function buildCard(widget) {
   const def = byType[widget.type];
-  const sizeButtons = SIZES.map((s) =>
-    h('button', {
-      type: 'button', class: 'size-btn', dataset: { size: s },
-      'aria-label': `${SIZE_NAMES[s]} size`, 'aria-pressed': String(s === widget.size),
-      onclick: () => setSize(widget.id, s),
-    }, SIZE_LABELS[s]));
-  const card = h('section', { class: 'card', dataset: { id: widget.id, size: widget.size }, 'aria-label': def.title },
+  const card = h('section', { class: 'card', dataset: { id: widget.id }, 'aria-label': def.title },
     h('header', { class: 'card-head' },
       h('h2', { class: 'card-title' }, def.title),
       h('div', { class: 'card-tools' },
-        h('div', { class: 'size-group', role: 'group', 'aria-label': 'Size' }, ...sizeButtons),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${def.title} settings`, onclick: () => openSettings(widget.id) }, '⚙'),
-        h('button', { type: 'button', class: 'icon-btn danger', 'aria-label': `Remove ${def.title}`, onclick: () => removeWidget(widget.id) }, '✕'))),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${def.title} settings and size`, onclick: () => openSettings(widget.id) }, icon('settings')),
+        h('button', { type: 'button', class: 'icon-btn danger', 'aria-label': `Remove ${def.title}`, onclick: () => removeWidget(widget.id) }, icon('close')))),
     h('div', { class: 'card-body' }));
   card.addEventListener('pointerdown', (e) => startDrag(e, widget.id));
   card.addEventListener('keydown', (e) => keyMove(e, widget.id));
@@ -195,8 +212,9 @@ function applyLayout() {
     card.style.setProperty('--y', w.y + 1);
     card.style.setProperty('--w', cw);
     card.style.setProperty('--h', ch);
-    card.dataset.size = w.size;
-    card.querySelectorAll('.size-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === w.size)));
+    card.style.setProperty('--tw', Math.min(cw, 2)); // tablet layout has 2 columns
+    card.dataset.w = cw;
+    card.dataset.h = ch;
     grid.append(card); // moves it to the end: ends up in reading order
   }
   emptyMsg.hidden = board.widgets.length > 0 || editing;
@@ -289,7 +307,7 @@ function cancelHold() {
 
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !e.isPrimary) return;
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]') || !(e.target instanceof Element)) return;
   if (e.target.closest('input, textarea, select, button:not([data-hold-ok]), a, label, [contenteditable], .edit-bar, .toast')) return;
   if (editing && e.target.closest('.card')) return; // that's a drag
   cancelHold();
@@ -440,15 +458,16 @@ function keyMove(e, id) {
 
 // ---------- actions ----------
 
-function setSize(id, size) {
+function setSize(id, cw, ch) {
   const w = find(id);
-  if (w.size === size) return;
+  [cw, ch] = clampDims(cw, ch);
+  if (w.w === cw && w.h === ch) return;
   flip(() => {
-    w.size = size;
+    w.w = cw;
+    w.h = ch;
     settle(w);
     applyLayout();
   });
-  renderBody(w, cardFor(id));
 }
 
 function addWidget(type) {
@@ -532,12 +551,92 @@ function fieldFor(f, value) {
   return h('label', { class: 'field' }, h('span', {}, f.label), control);
 }
 
+// Size: a 2×2 grid button opens a 4×4 pad. Drag (or hover and click) from the top-left
+// corner to highlight a rectangle; that becomes the widget's width × height in cells.
+function sizeField(widget) {
+  let [cw, ch] = dims(widget);
+  const value = h('span', { class: 'size-value' });
+  const inW = h('input', { type: 'hidden', name: 'size_w' });
+  const inH = h('input', { type: 'hidden', name: 'size_h' });
+  const cells = [];
+  const pad = h('div', { class: 'size-pad', role: 'group', 'aria-label': 'Drag to choose width and height', hidden: true });
+  for (let y = 1; y <= MAX_ROWS; y++) {
+    for (let x = 1; x <= COLS; x++) {
+      const cell = h('button', { type: 'button', class: 'size-cell', 'aria-label': `${x} wide by ${y} tall`, dataset: { x, y } });
+      cells.push(cell);
+      pad.append(cell);
+    }
+  }
+  const show = (px, py) => {
+    for (const c of cells) {
+      const on = Number(c.dataset.x) <= px && Number(c.dataset.y) <= py;
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-pressed', String(Number(c.dataset.x) === cw && Number(c.dataset.y) === ch));
+    }
+    value.textContent = `${px} × ${py}`;
+  };
+  const commit = (px, py) => {
+    [cw, ch] = clampDims(px, py);
+    inW.value = cw;
+    inH.value = ch;
+    show(cw, ch);
+  };
+  const cellAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('.size-cell');
+
+  let picking = false;
+  pad.addEventListener('pointerdown', (e) => {
+    const cell = cellAt(e);
+    if (!cell) return;
+    e.preventDefault();
+    picking = true;
+    pad.setPointerCapture(e.pointerId);
+    show(Number(cell.dataset.x), Number(cell.dataset.y));
+  });
+  pad.addEventListener('pointermove', (e) => {
+    const cell = cellAt(e);
+    if (cell && (picking || e.pointerType === 'mouse')) show(Number(cell.dataset.x), Number(cell.dataset.y));
+  });
+  const finish = (e) => {
+    if (!picking) return;
+    picking = false;
+    const cell = cellAt(e);
+    if (cell) commit(Number(cell.dataset.x), Number(cell.dataset.y));
+    else show(cw, ch);
+  };
+  pad.addEventListener('pointerup', finish);
+  pad.addEventListener('pointercancel', () => { picking = false; show(cw, ch); });
+  pad.addEventListener('pointerleave', () => { if (!picking) show(cw, ch); });
+  // Keyboard: Enter / Space on a cell picks it.
+  pad.addEventListener('click', (e) => {
+    const cell = e.target.closest('.size-cell');
+    if (cell && e.detail === 0) commit(Number(cell.dataset.x), Number(cell.dataset.y));
+  });
+  pad.addEventListener('focusin', (e) => {
+    const cell = e.target.closest('.size-cell');
+    if (cell) show(Number(cell.dataset.x), Number(cell.dataset.y));
+  });
+  pad.addEventListener('focusout', (e) => { if (!pad.contains(e.relatedTarget)) show(cw, ch); });
+
+  const toggle = h('button', {
+    type: 'button', class: 'size-toggle', 'aria-expanded': 'false', 'aria-label': 'Change size',
+    onclick: () => {
+      pad.hidden = !pad.hidden;
+      toggle.setAttribute('aria-expanded', String(!pad.hidden));
+    },
+  }, icon('grid'));
+  commit(cw, ch);
+  return h('div', { class: 'field size-field' },
+    h('span', {}, 'Size'),
+    h('div', { class: 'size-row' }, toggle, value, h('span', { class: 'muted size-hint' }, 'columns × rows')),
+    pad, inW, inH);
+}
+
 function openSettings(id) {
   const widget = find(id);
   const def = byType[widget.type];
   editingId = id;
   document.getElementById('settings-title').textContent = `${def.title} settings`;
-  settingsFields.replaceChildren(...def.fields.map((f) => fieldFor(f, widget.settings[f.key])));
+  settingsFields.replaceChildren(sizeField(widget), ...def.fields.map((f) => fieldFor(f, widget.settings[f.key])));
   settingsDialog.showModal();
 }
 
@@ -550,9 +649,40 @@ settingsForm.addEventListener('submit', (e) => {
     const name = `s_${f.key}`;
     widget.settings[f.key] = f.type === 'checkbox' ? data.has(name) : String(data.get(name) ?? '').trim();
   }
+  setSize(widget.id, Number(data.get('size_w')), Number(data.get('size_h')));
   persist();
   renderBody(widget, cardFor(widget.id));
   settingsDialog.close();
+});
+
+// ---------- board settings ----------
+
+function loadPrefs() {
+  try { return { glass: 'frosted', ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return { glass: 'frosted' }; }
+}
+const prefs = loadPrefs();
+function applyPrefs() {
+  document.documentElement.dataset.glass = prefs.glass === 'liquid' ? 'liquid' : 'frosted';
+}
+function savePrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked: applies for this visit */ }
+}
+applyPrefs();
+
+const boardDialog = document.getElementById('board-settings');
+const glassSwitch = document.getElementById('pref-glass');
+document.getElementById('board-settings-btn').prepend(icon('settings'));
+document.getElementById('board-settings-btn').addEventListener('click', () => {
+  glassSwitch.checked = prefs.glass === 'liquid';
+  boardDialog.showModal();
+});
+glassSwitch.addEventListener('change', () => {
+  prefs.glass = glassSwitch.checked ? 'liquid' : 'frosted';
+  applyPrefs();
+  savePrefs();
+});
+boardDialog.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]') || e.target === boardDialog) boardDialog.close();
 });
 
 // ---------- popup panel (journal, drawing, ...) ----------

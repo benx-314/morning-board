@@ -10,12 +10,20 @@ accounts / cross-device sync.
   `public/`. Dark theme by default; must work on phones with no horizontal scroll.
   - No header: the page is only the widget grid. **Press and hold anywhere** (not on a
     control) for ~0.9 s: a light ring fills clockwise from 12 o'clock, then edit mode
-    opens. Edit mode shows snap cells, per-card size (S/M/L), settings and remove, and
-    a bottom bar with "+ Add widget" and "Done" (Esc or another hold also exits).
-  - Layout: 4-column grid; each widget stores a cell `x, y`. Sizes: small 1×1,
-    medium 2×1, large 2×2. Dropping onto occupied cells moves the others to the
-    nearest free cell; empty rows are removed. Under 961 px wide, widgets flow in
-    reading order and dragging reorders them. Arrow keys move a focused card.
+    opens. Edit mode shows snap cells, per-card settings (sliders icon) and remove, and
+    a bottom bar with "+ Add widget", "Settings" (board settings) and "Done" (Esc or
+    another hold also exits).
+  - Layout: 4-column grid; each widget stores a cell `x, y` and a size `w × h` in cells
+    (1–4 each). Size is chosen in the widget's settings: a 2×2 grid button opens a 4×4
+    pad where you drag out a rectangle. Widgets start from a preset (`defaultSize`:
+    small 1×1, medium 2×1, large 2×2); old saves with a named `size` are converted.
+    Dropping onto occupied cells moves the others to the nearest free cell; empty rows
+    are removed. Under 961 px wide, widgets flow in reading order (max 2 columns on
+    tablets, 1 on phones) and dragging reorders them. Arrow keys move a focused card.
+  - Board settings live in `localStorage["morningboard:prefs"]` (`{ glass: "frosted" |
+    "liquid" }`). theme.js applies `data-glass` on `<html>` before first paint. Liquid
+    glass = clear tint, strong blur/saturation, a bright masked gradient rim and inner
+    glow on cards and the edit bar; the drawing popup's paper gets a glass frame.
   - Theme: `public/js/theme.js` sets `data-theme` on `<html>`: light/white between
     sunrise and sunset, dark/black otherwise. Uses saved coordinates in
     `localStorage["morningboard:coords"]` if a widget stored them, else estimates from

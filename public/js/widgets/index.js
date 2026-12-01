@@ -1,7 +1,7 @@
 // Widget registry. Each widget module exports a definition:
 // {
 //   type, title, description,
-//   defaultSize: 'small' | 'medium' | 'large',
+//   defaultSize: 'small' | 'medium' | 'large',  // starting size (1×1, 2×1, 2×2); users pick any w × h later
 //   defaults: { ...settings },
 //   fields: [{ key, label, type: 'text'|'textarea'|'select'|'date'|'checkbox', options? }],
 //   initialState?: () => ({ ... }),

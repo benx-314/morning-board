@@ -32,6 +32,7 @@
 
   <div id="edit-bar" class="edit-bar" hidden>
     <button type="button" class="btn" id="add-widget">+ Add widget</button>
+    <button type="button" class="btn btn-icon" id="board-settings-btn" aria-label="Board settings"><span>Settings</span></button>
     <button type="button" class="btn btn-primary" id="edit-done">Done</button>
   </div>
 
@@ -56,6 +57,22 @@
         <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
       </header>
       <div id="panel-body" class="panel-body"></div>
+    </div>
+  </dialog>
+
+  <dialog id="board-settings" class="dialog" aria-labelledby="board-settings-title">
+    <div class="dialog-inner">
+      <header class="dialog-head">
+        <h2 id="board-settings-title">Board settings</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </header>
+      <label class="switch-row">
+        <span>
+          <strong>Liquid glass</strong>
+          <span class="muted">Clear, glossy glass for every widget instead of frosted.</span>
+        </span>
+        <input type="checkbox" id="pref-glass" class="switch" role="switch">
+      </label>
     </div>
   </dialog>
 

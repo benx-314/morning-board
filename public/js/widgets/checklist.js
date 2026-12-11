@@ -171,7 +171,7 @@ export default {
       const svg = ring(done, items.length);
       const centre = h('span', { class: 'ring-centre' },
         items.length
-          ? [h('span', { class: 'ring-count' }, `${done}/${items.length}`), h('span', { class: 'ring-sub' }, all ? 'all done' : 'today')]
+          ? [h('span', { class: 'ring-count', style: `--chars:${`${done}/${items.length}`.length}` }, `${done}/${items.length}`), h('span', { class: 'ring-sub' }, all ? 'all done' : 'today')]
           : h('span', { class: 'ring-sub' }, 'Add items in settings'));
       body.replaceChildren(
         h('button', {

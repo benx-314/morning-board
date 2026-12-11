@@ -1,9 +1,9 @@
 # Morning Board
 
 A one-page morning brief / day debrief dashboard made of widgets. Visitors add, remove,
-reorder (drag), resize (small / medium / large) and configure widgets; layout and
-settings are saved in the browser (localStorage). Supabase may be added later for
-accounts / cross-device sync.
+reorder (drag), resize and configure widgets; layout and settings are saved in the
+browser (localStorage). Signing in (Board settings) logs the daily checklist to
+Supabase.
 
 ## Stack
 - **Front end:** plain HTML + CSS + vanilla JS (ES modules), no build step. Lives in
@@ -33,6 +33,13 @@ accounts / cross-device sync.
     One CSS `filter: blur()` on `.bg-blur` covers the whole background (haze + both
     canvases), so no individual specks are visible. Respects
     `prefers-reduced-motion`. Widget cards are frosted glass (`backdrop-filter`).
+- **Supabase** (project `morning-board`, ref `wnarkvuimznkopzhjwle`): email + password
+  accounts and the `checklist_log` table (`user_id, day, task, done`), with row-level
+  security so each person only sees their own rows; `anon` has no access. The browser
+  talks to it directly through `public/js/cloud.js` using the project URL and the
+  *publishable* key (safe to be public; RLS protects the data). Never put the secret /
+  service-role key in `public/`. Schema changes go in `supabase/migrations/`.
+  Session is kept in `localStorage["morningboard:session"]`.
 - **Back end:** Vercel serverless functions in `api/` (Node). Every call to an outside
   API (weather, news, Claude, calendar) goes through these. API keys are read from
   environment variables and must **never** reach the browser.
@@ -45,7 +52,10 @@ accounts / cross-device sync.
 
 ## Widgets
 Client-only: greeting + clock, to-do, note / quote, countdown, daily checklist
-(items in settings, ticks reset at local midnight, all-done note + confetti),
+(items in settings; card is a green ring filling clockwise with "done/total" in the
+middle; clicking opens an always-liquid-glass popup table, dates × tasks, with a
+checkbox per cell; history kept locally in `state.log` and synced to Supabase when
+signed in, failed saves queued in `state.pending`),
 journal and drawing (one entry / picture per day; clicking the card opens a centred
 popup over the blurred board; drawings are saved as WebP, last 30 days kept).
 Server-backed: weather (Open-Meteo), news (RSS feeds, optional Guardian API),

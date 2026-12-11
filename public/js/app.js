@@ -1,6 +1,7 @@
 import { h, uid } from './dom.js';
 import { loadBoard, saveBoard } from './store.js';
 import { WIDGETS, byType } from './widgets/index.js';
+import { cloud } from './cloud.js';
 
 // ---------- layout model ----------
 // The board is a 4-column grid. Each widget has a cell position (x, y) and a size in
@@ -674,8 +675,53 @@ const glassSwitch = document.getElementById('pref-glass');
 document.getElementById('board-settings-btn').prepend(icon('settings'));
 document.getElementById('board-settings-btn').addEventListener('click', () => {
   glassSwitch.checked = prefs.glass === 'liquid';
+  accountMsg.textContent = '';
+  drawAccount();
   boardDialog.showModal();
 });
+
+// Supabase account (signs in with email + password; see cloud.js).
+const accountForm = document.getElementById('account-form');
+const accountIn = document.getElementById('account-in');
+const accountMsg = document.getElementById('account-msg');
+function drawAccount() {
+  const user = cloud.user;
+  accountForm.hidden = !!user;
+  accountIn.hidden = !user;
+  document.getElementById('account-email').textContent = user?.email || '';
+}
+accountForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const mode = e.submitter?.value || 'signin';
+  const data = new FormData(accountForm);
+  const email = String(data.get('email') || '').trim();
+  const password = String(data.get('password') || '');
+  const buttons = accountForm.querySelectorAll('button');
+  buttons.forEach((b) => { b.disabled = true; });
+  accountMsg.classList.remove('error');
+  accountMsg.textContent = mode === 'signup' ? 'Creating your account…' : 'Signing in…';
+  try {
+    if (mode === 'signup' && await cloud.signUp(email, password)) {
+      accountMsg.textContent = 'Check your email and click the confirmation link, then come back and sign in.';
+    } else {
+      if (mode === 'signin') await cloud.signIn(email, password);
+      accountMsg.textContent = '';
+      accountForm.reset();
+      showToast('Signed in. Your daily checklist now logs to Supabase.');
+    }
+  } catch (err) {
+    accountMsg.classList.add('error');
+    accountMsg.textContent = err.message;
+  } finally {
+    buttons.forEach((b) => { b.disabled = false; });
+    drawAccount();
+  }
+});
+document.getElementById('sign-out').addEventListener('click', () => {
+  cloud.signOut();
+  showToast('Signed out. The checklist keeps saving on this device.');
+});
+document.addEventListener('cloudchange', drawAccount);
 glassSwitch.addEventListener('change', () => {
   prefs.glass = glassSwitch.checked ? 'liquid' : 'frosted';
   applyPrefs();

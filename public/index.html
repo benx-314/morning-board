@@ -73,6 +73,24 @@
         </span>
         <input type="checkbox" id="pref-glass" class="switch" role="switch">
       </label>
+
+      <section class="account" aria-labelledby="account-title">
+        <h3 id="account-title">Supabase sync</h3>
+        <form id="account-form" class="account-form">
+          <p class="muted">Sign in to log your daily checklist to Supabase, so your history is kept and follows you to other devices.</p>
+          <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required maxlength="200"></label>
+          <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required minlength="6" maxlength="200"></label>
+          <p id="account-msg" class="account-msg" role="status" aria-live="polite"></p>
+          <div class="account-actions">
+            <button type="submit" value="signup" class="btn">Create account</button>
+            <button type="submit" value="signin" class="btn btn-primary">Sign in</button>
+          </div>
+        </form>
+        <div id="account-in" class="account-in" hidden>
+          <p><span class="sync-dot" aria-hidden="true"></span>Logging to Supabase as <strong id="account-email"></strong></p>
+          <button type="button" class="btn btn-small" id="sign-out">Sign out</button>
+        </div>
+      </section>
     </div>
   </dialog>
 

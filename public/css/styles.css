@@ -337,7 +337,7 @@ body.editing .toast { bottom: 84px; }
 .fields { display: grid; gap: 12px; }
 .field { display: grid; gap: 4px; }
 .field > span, .field legend { font-size: .85rem; color: var(--muted); }
-.field input[type="text"], .field input[type="date"], .field input[type="number"], .field textarea, .field select {
+.field input[type="text"], .field input[type="email"], .field input[type="password"], .field input[type="date"], .field input[type="number"], .field textarea, .field select {
   width: 100%;
   background: var(--field);
   border: 1px solid var(--border);
@@ -506,46 +506,92 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .draw-actions .btn:disabled { opacity: .4; cursor: default; }
 
 /* ---------- daily checklist ---------- */
-.card-body:has(.check-list) { position: relative; }
-.check-banner { font-size: .85rem; min-height: 1.4em; margin-bottom: 6px; }
-.cheer { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; animation: cheer-in 420ms cubic-bezier(.2, 1.4, .4, 1); }
-.cheer-icon {
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  display: inline-grid; place-items: center;
-  background: var(--ok);
-  color: #fff;
-  font-size: .7rem;
+.check-open { align-items: center; justify-content: center; position: relative; }
+.ring-wrap {
+  position: relative;
+  height: 100%;
+  max-height: 260px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  display: grid;
 }
-@keyframes cheer-in { from { opacity: 0; transform: translateY(4px) scale(.9); } }
-.check-progress { height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; margin-bottom: 8px; }
-.check-progress span {
-  display: block; height: 100%; width: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--blue), var(--orange));
-  transition: width .45s cubic-bezier(.2, .8, .2, 1);
+.check-ring { width: 100%; height: 100%; overflow: visible; grid-area: 1 / 1; }
+.ring-bg { fill: none; stroke: color-mix(in srgb, var(--muted) 30%, transparent); stroke-width: 6; }
+.ring-progress {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50px 50px;
+  transition: stroke-dashoffset .8s cubic-bezier(.3, .8, .25, 1);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ok) 70%, transparent));
 }
-.all-done .check-progress span { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.ring-centre {
+  grid-area: 1 / 1;
+  display: grid; place-content: center; justify-items: center;
+  text-align: center;
+  padding: 18%;
+  line-height: 1.1;
+}
+.ring-count { font-size: clamp(1.3rem, 2.4vw + .6rem, 2.4rem); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ring-sub { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.all-done .ring-sub { color: var(--ok); font-weight: 600; }
+.all-done .ring-progress { filter: drop-shadow(0 0 6px var(--ok)); }
 .card:has(.all-done) {
-  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent), 0 0 32px color-mix(in srgb, var(--ok) 22%, transparent), var(--shadow);
-  transition: box-shadow .6s, border-color .6s;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent), 0 0 32px color-mix(in srgb, var(--ok) 20%, transparent), var(--shadow);
+  transition: box-shadow .6s;
 }
-.check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.check-list label { display: flex; align-items: center; gap: 10px; padding: 3px 0; cursor: pointer; line-height: 1.35; }
-.check-list input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  flex: none;
-  width: 20px; height: 20px;
-  margin: 0;
-  border-radius: 50%;
-  border: 2px solid var(--muted);
+@media (prefers-reduced-motion: reduce) { .ring-progress { transition: none; } }
+
+/* History popup: dates down, tasks across. */
+.panel[data-type="checklist"] { width: min(820px, calc(100vw - 24px)); }
+.log-wrap { position: relative; min-height: 0; }
+.log-scroll {
+  overflow: auto;
+  max-height: min(62vh, 560px);
+  border-radius: 14px;
+  scrollbar-width: thin;
+}
+.log-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .9rem; }
+.log-table th, .log-table td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--border); }
+.log-table thead th {
+  position: sticky; top: 0; z-index: 2;
+  font-size: .78rem; font-weight: 600; color: var(--muted);
+  vertical-align: bottom;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.log-table thead th span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; min-width: 64px; max-width: 120px; margin: 0 auto;
+}
+.log-table tbody th {
+  position: sticky; left: 0; z-index: 1;
+  text-align: left; font-weight: 500; white-space: nowrap;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.log-table .log-corner { left: 0; z-index: 3; text-align: left; }
+.log-date { display: block; }
+.log-day { display: block; font-size: .78rem; }
+.log-table tbody tr:last-child > * { border-bottom: 0; }
+.log-table tr.is-today > * { background-color: color-mix(in srgb, var(--ok) 9%, transparent); }
+.log-table tr.is-today th .log-date { color: var(--ok); font-weight: 700; }
+.log-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log-count.full { color: var(--ok); font-weight: 700; }
+.log-check { display: inline-grid; place-items: center; padding: 4px; cursor: pointer; }
+.log-check input {
+  appearance: none; -webkit-appearance: none;
+  width: 22px; height: 22px; margin: 0;
+  border-radius: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, transparent);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
   display: grid; place-items: center;
   cursor: pointer;
-  transition: background .2s, border-color .2s;
+  transition: background .2s, border-color .2s, transform .2s cubic-bezier(.2, 1.6, .4, 1);
 }
-.check-list input[type="checkbox"]::after {
+.log-check input::after {
   content: '';
   width: 5px; height: 10px;
   border: solid #fff;
@@ -553,17 +599,13 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   transform: translateY(-1px) rotate(45deg) scale(0);
   transition: transform .2s cubic-bezier(.2, 1.6, .4, 1);
 }
-.check-list input[type="checkbox"]:checked { background: var(--ok); border-color: var(--ok); }
-.check-list input[type="checkbox"]:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
-.check-list li.just-checked input { animation: tick-pop 300ms cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes tick-pop { 40% { transform: scale(1.3); box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 25%, transparent); } }
-.check-text {
-  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1.5px;
-  transition: background-size .3s ease, color .3s ease;
-}
-.check-list li.checked .check-text, .check-list li.just-checked .check-text { background-size: 100% 1.5px; color: var(--muted); }
+.log-check input:checked { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 10px color-mix(in srgb, var(--ok) 45%, transparent); }
+.log-check input:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.log-check input:active { transform: scale(.88); }
+.log-foot { justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.panel-body { position: relative; }
 
-.confetti { position: absolute; left: 50%; top: 24px; pointer-events: none; }
+.confetti { position: absolute; left: 50%; top: 24px; pointer-events: none; z-index: 5; }
 .confetti span {
   position: absolute;
   width: 6px; height: 10px;
@@ -576,9 +618,19 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   75% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 30px)) rotate(var(--r)); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .cheer, .check-list li.just-checked input { animation: none; }
-}
+
+/* ---------- account (board settings) ---------- */
+.account { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.account h3 { margin: 0 0 6px; font-size: .95rem; }
+.account p { margin: 0 0 10px; font-size: .9rem; }
+.account-form { display: grid; gap: 10px; }
+.account-form p { margin: 0; }
+.account-msg:empty { display: none; }
+.account-msg.error { color: var(--danger); }
+.account-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.account-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.account-in p { margin: 0; }
+.sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); margin-right: 8px; vertical-align: 1px; }
 
 /* ---------- size picker (widget settings) ---------- */
 .size-row { display: flex; align-items: center; gap: 10px; }
@@ -652,8 +704,8 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 /* ---------- liquid glass (board setting) ----------
    Clear glass: little tint, strong blur + saturation, a bright rim that catches light
    on the top-left and bottom-right edges, and a soft inner glow. */
-:root[data-glass="liquid"] {
-  --radius: 24px;
+:root[data-glass="liquid"] { --radius: 24px; }
+:root {
   --lg-tint: rgba(255, 255, 255, .045);
   --lg-sheen: rgba(255, 255, 255, .14);
   --lg-rim-hi: rgba(255, 255, 255, .7);
@@ -662,7 +714,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   --lg-blur: blur(24px) saturate(190%) brightness(1.06);
   --lg-drop: 0 20px 50px -16px rgba(0, 0, 0, .6);
 }
-:root[data-glass="liquid"][data-theme="light"] {
+:root[data-theme="light"] {
   --lg-tint: rgba(255, 255, 255, .22);
   --lg-sheen: rgba(255, 255, 255, .55);
   --lg-rim-hi: rgba(255, 255, 255, 1);
@@ -701,7 +753,8 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 :root[data-glass="liquid"] .card.dragging { box-shadow: inset 0 1px 1px var(--lg-glow), 0 28px 70px -12px rgba(0, 0, 0, .55); }
 
 /* The popup in liquid mode is glass too, so the board's colours show through it. */
-:root[data-glass="liquid"] .panel {
+:root[data-glass="liquid"] .panel,
+.panel[data-type="checklist"] {
   position: fixed;
   background:
     linear-gradient(155deg, var(--lg-sheen) 0%, transparent 40%),
@@ -711,7 +764,8 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   border-color: transparent;
   box-shadow: inset 0 1px 1px var(--lg-glow), var(--lg-drop);
 }
-:root[data-glass="liquid"] .panel::before {
+:root[data-glass="liquid"] .panel::before,
+.panel[data-type="checklist"]::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
   background: linear-gradient(135deg, var(--lg-rim-hi) 0%, var(--lg-rim-lo) 28%, var(--lg-rim-lo) 70%, var(--lg-rim-hi) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);

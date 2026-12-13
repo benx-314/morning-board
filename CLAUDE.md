@@ -46,9 +46,13 @@ Supabase.
 - **Caching:** API responses set `Cache-Control: s-maxage=…, stale-while-revalidate=…`
   so Vercel's CDN absorbs repeat requests. The browser also caches the last result per
   widget so the page paints instantly.
-- **Local dev:** until the `/api` functions exist, `python3 -m http.server 4173 -d public`
-  (also in `.claude/launch.json` as "static"). Once they exist, `node dev-server.js`
-  serves `public/` and runs `api/*.js` like Vercel (needs Node 20+).
+- **Local dev:** `python3 -m http.server 4173 -d public` (also in `.claude/launch.json`
+  as "static") serves the front end; `/api` calls 404 there and server-backed widgets
+  say so. Node isn't installed yet; once it is, a `node dev-server.js` should serve
+  `public/` and run `api/*.js` like Vercel (Node 20+). `package.json` sets
+  `"type": "module"` so the functions are ES modules.
+- **RSS:** `public/js/rss.js` is a DOM-free RSS/Atom parser shared by the browser and
+  `api/` (only http(s) links are kept).
 
 ## Widgets
 Client-only: greeting + clock, to-do, note / quote, countdown, daily checklist
@@ -57,8 +61,14 @@ middle; clicking opens an always-liquid-glass popup table, dates × tasks, with 
 checkbox per cell; history kept locally in `state.log` and synced to Supabase when
 signed in, failed saves queued in `state.pending`),
 journal and drawing (one entry / picture per day; clicking the card opens a centred
-popup over the blurred board; drawings are saved as WebP, last 30 days kept).
-Server-backed: weather (Open-Meteo), news (RSS feeds, optional Guardian API),
+popup over the blurred board; drawings are saved as WebP, last 30 days kept),
+dream journal (popup like the journal, with a title, text and tags: lucid / vivid /
+recurring / nightmare; the card shows last night's dream and a streak of mornings),
+running science (one hand-checked running science fact per day with its source, from
+a list in `runfact.js`; "Another" shows the next one).
+Server-backed: running news (`api/running-news.js` merges RSS from LetsRun, Canadian
+Running, iRunFar and optionally Runner's World; no key; sources picked in settings;
+CDN-cached 15 min, last result kept in widget state), weather (Open-Meteo), news (RSS feeds, optional Guardian API),
 AI headlines (Claude + web search), agenda (private ICS URL), morning brief / day
 debrief (Claude, from a summary of the other widgets).
 

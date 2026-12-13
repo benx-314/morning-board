@@ -17,7 +17,10 @@ import countdown from './countdown.js';
 import journal from './journal.js';
 import drawing from './drawing.js';
 import checklist from './checklist.js';
+import dream from './dream.js';
+import runnews from './runnews.js';
+import runfact from './runfact.js';
 
-export const WIDGETS = [greeting, checklist, todo, journal, drawing, note, countdown];
+export const WIDGETS = [greeting, checklist, todo, journal, dream, drawing, runnews, runfact, note, countdown];
 
 export const byType = Object.fromEntries(WIDGETS.map((w) => [w.type, w]));

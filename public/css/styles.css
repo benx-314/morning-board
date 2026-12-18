@@ -701,46 +701,54 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); margin-right: 8px; vertical-align: 1px; }
 
 /* ---------- size picker (widget settings) ---------- */
-.size-row { display: flex; align-items: center; gap: 10px; }
-.size-toggle {
-  width: 40px; height: 40px;
-  display: grid; place-items: center;
-  border-radius: 10px;
+.size-box {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 6px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface-2);
-  color: var(--text);
-  cursor: pointer;
 }
-.size-toggle svg { width: 22px; height: 22px; }
-.size-toggle:hover, .size-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-.size-value { font-weight: 600; font-variant-numeric: tabular-nums; }
-.size-hint { font-size: .85rem; }
+.size-head { display: flex; align-items: baseline; gap: 10px; width: 100%; }
+.size-title { font-weight: 600; }
+.size-value { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+.size-hint { font-size: .85rem; margin-left: auto; }
 .size-pad {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  width: min(100%, 260px);
-  margin-top: 6px;
-  padding: 8px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--field);
+  width: min(100%, 300px);
   touch-action: none;
   -webkit-user-select: none; user-select: none;
 }
 .size-cell {
+  position: relative;
   aspect-ratio: 1.4;
-  border-radius: 6px;
-  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  border: 1.5px dashed var(--border);
   background: transparent;
   cursor: pointer;
   padding: 0;
-  transition: background-color .12s ease, border-color .12s ease;
+  transition: background-color .1s ease, border-color .1s ease;
 }
-.size-cell.on {
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
-  border-color: var(--accent);
+/* The current shape is solid; the shape under the pointer is an outline. */
+.size-cell.cur { background: color-mix(in srgb, var(--accent) 45%, transparent); border-style: solid; border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.size-cell.on { border-style: solid; border-color: var(--accent); }
+.size-pad.previewing .size-cell.on:not(.cur) { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.size-cell.corner { box-shadow: inset 0 0 0 2px var(--accent); }
+/* The fixed top-left corner gets a small dot. */
+.size-cell[data-anchor]::after {
+  content: '';
+  position: absolute;
+  top: 6px; left: 6px;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: .7;
 }
+.size-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- board settings ---------- */
 .switch-row {

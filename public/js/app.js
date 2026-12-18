@@ -41,7 +41,6 @@ const clampDims = (cw, ch) => [
 const ICONS = {
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
-  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg>',
 };
 function icon(name) {
   const t = document.createElement('template');
@@ -97,16 +96,6 @@ function settle(fixed) {
     if (!fits(w, w.x, w.y, placed)) Object.assign(w, nearestFree(w, placed));
     placed.push(w);
   }
-  compactEmptyRows();
-}
-
-// Remove rows that are completely empty, so the board never has a blank band.
-function compactEmptyRows() {
-  const used = new Set();
-  for (const w of board.widgets) for (let r = 0; r < dims(w)[1]; r++) used.add(w.y + r);
-  const rows = [...used].sort((a, b) => a - b);
-  const remap = new Map(rows.map((r, i) => [r, i]));
-  for (const w of board.widgets) w.y = remap.get(w.y);
 }
 
 // ---------- board state ----------
@@ -249,11 +238,14 @@ function render() {
   applyLayout();
 }
 
-// Dashed cells shown in edit mode (wide screens), one extra row to drop into.
+// Dashed cells shown in edit mode (wide screens). Widgets can go anywhere, gaps
+// included, so the cells fill the screen and leave two spare rows below the lowest widget.
 function drawGuides() {
   grid.querySelectorAll('.guide').forEach((g) => g.remove());
   if (!editing || !wide.matches) return;
-  const rows = Math.max(0, ...board.widgets.map((w) => w.y + dims(w)[1])) + 1;
+  const m = gridMetrics();
+  const onScreen = Math.ceil((window.innerHeight - m.top + window.scrollY) / (m.rowH + m.gap));
+  const rows = Math.max(onScreen, Math.max(0, ...board.widgets.map((w) => w.y + dims(w)[1])) + 2);
   const frag = document.createDocumentFragment();
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < COLS; x++) {
@@ -490,7 +482,6 @@ function removeWidget(id) {
   cleanups.delete(id);
   flip(() => {
     cardFor(id)?.remove();
-    compactEmptyRows();
     applyLayout();
   });
   showToast(`Removed ${byType[widget.type].title}`, 'Undo', () => {
@@ -552,27 +543,36 @@ function fieldFor(f, value) {
   return h('label', { class: 'field' }, h('span', {}, f.label), control);
 }
 
-// Size: a 2×2 grid button opens a 4×4 pad. Drag (or hover and click) from the top-left
-// corner to highlight a rectangle; that becomes the widget's width × height in cells.
+// Size: a 4×4 pad, always shown in its own box at the top of the widget's settings.
+// The filled cells are the widget's current shape. The top-left cell is fixed; moving
+// the pointer over the pad moves the bottom-right corner, and a click (or a tap / drag
+// on touch screens) sets that rectangle as the widget's width × height in cells.
 function sizeField(widget) {
   let [cw, ch] = dims(widget);
   const value = h('span', { class: 'size-value' });
   const inW = h('input', { type: 'hidden', name: 'size_w' });
   const inH = h('input', { type: 'hidden', name: 'size_h' });
   const cells = [];
-  const pad = h('div', { class: 'size-pad', role: 'group', 'aria-label': 'Drag to choose width and height', hidden: true });
+  const pad = h('div', { class: 'size-pad', role: 'group', 'aria-label': 'Widget size: click a cell to make it the bottom-right corner' });
   for (let y = 1; y <= MAX_ROWS; y++) {
     for (let x = 1; x <= COLS; x++) {
-      const cell = h('button', { type: 'button', class: 'size-cell', 'aria-label': `${x} wide by ${y} tall`, dataset: { x, y } });
+      const cell = h('button', {
+        type: 'button', class: 'size-cell', 'aria-label': `${x} wide by ${y} tall`,
+        dataset: x === 1 && y === 1 ? { x, y, anchor: '' } : { x, y },
+      });
       cells.push(cell);
       pad.append(cell);
     }
   }
   const show = (px, py) => {
+    const previewing = px !== cw || py !== ch;
+    pad.classList.toggle('previewing', previewing);
     for (const c of cells) {
-      const on = Number(c.dataset.x) <= px && Number(c.dataset.y) <= py;
-      c.classList.toggle('on', on);
-      c.setAttribute('aria-pressed', String(Number(c.dataset.x) === cw && Number(c.dataset.y) === ch));
+      const cx = Number(c.dataset.x), cy = Number(c.dataset.y);
+      c.classList.toggle('on', cx <= px && cy <= py);   // shape under the pointer
+      c.classList.toggle('cur', cx <= cw && cy <= ch);  // current (saved) shape
+      c.classList.toggle('corner', cx === px && cy === py);
+      c.setAttribute('aria-pressed', String(cx === cw && cy === ch));
     }
     value.textContent = `${px} × ${py}`;
   };
@@ -583,52 +583,51 @@ function sizeField(widget) {
     show(cw, ch);
   };
   const cellAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('.size-cell');
+  const at = (cell) => [Number(cell.dataset.x), Number(cell.dataset.y)];
 
-  let picking = false;
+  // Mouse: hover previews, click sets. Touch / pen: press and drag previews, lifting sets.
+  let touching = false;
   pad.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
     const cell = cellAt(e);
     if (!cell) return;
     e.preventDefault();
-    picking = true;
+    touching = true;
     pad.setPointerCapture(e.pointerId);
-    show(Number(cell.dataset.x), Number(cell.dataset.y));
+    show(...at(cell));
   });
   pad.addEventListener('pointermove', (e) => {
-    const cell = cellAt(e);
-    if (cell && (picking || e.pointerType === 'mouse')) show(Number(cell.dataset.x), Number(cell.dataset.y));
+    if (e.pointerType === 'mouse' || touching) {
+      const cell = cellAt(e);
+      if (cell) show(...at(cell));
+    }
   });
-  const finish = (e) => {
-    if (!picking) return;
-    picking = false;
+  pad.addEventListener('pointerup', (e) => {
+    if (!touching) return;
+    touching = false;
     const cell = cellAt(e);
-    if (cell) commit(Number(cell.dataset.x), Number(cell.dataset.y));
+    if (cell) commit(...at(cell));
     else show(cw, ch);
-  };
-  pad.addEventListener('pointerup', finish);
-  pad.addEventListener('pointercancel', () => { picking = false; show(cw, ch); });
-  pad.addEventListener('pointerleave', () => { if (!picking) show(cw, ch); });
-  // Keyboard: Enter / Space on a cell picks it.
+  });
+  pad.addEventListener('pointercancel', () => { touching = false; show(cw, ch); });
+  pad.addEventListener('pointerleave', () => { if (!touching) show(cw, ch); });
+  // Mouse clicks and keyboard Enter / Space both arrive as click events.
   pad.addEventListener('click', (e) => {
     const cell = e.target.closest('.size-cell');
-    if (cell && e.detail === 0) commit(Number(cell.dataset.x), Number(cell.dataset.y));
+    if (cell) commit(...at(cell));
   });
   pad.addEventListener('focusin', (e) => {
     const cell = e.target.closest('.size-cell');
-    if (cell) show(Number(cell.dataset.x), Number(cell.dataset.y));
+    if (cell && e.target.matches(':focus-visible')) show(...at(cell));
   });
   pad.addEventListener('focusout', (e) => { if (!pad.contains(e.relatedTarget)) show(cw, ch); });
 
-  const toggle = h('button', {
-    type: 'button', class: 'size-toggle', 'aria-expanded': 'false', 'aria-label': 'Change size',
-    onclick: () => {
-      pad.hidden = !pad.hidden;
-      toggle.setAttribute('aria-expanded', String(!pad.hidden));
-    },
-  }, icon('grid'));
   commit(cw, ch);
-  return h('div', { class: 'field size-field' },
-    h('span', {}, 'Size'),
-    h('div', { class: 'size-row' }, toggle, value, h('span', { class: 'muted size-hint' }, 'columns × rows')),
+  return h('section', { class: 'size-box' },
+    h('div', { class: 'size-head' },
+      h('span', { class: 'size-title' }, 'Size'),
+      value,
+      h('span', { class: 'muted size-hint' }, 'columns × rows')),
     pad, inW, inH);
 }
 

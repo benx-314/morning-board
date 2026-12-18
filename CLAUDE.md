@@ -14,11 +14,13 @@ Supabase.
     a bottom bar with "+ Add widget", "Settings" (board settings) and "Done" (Esc or
     another hold also exits).
   - Layout: 4-column grid; each widget stores a cell `x, y` and a size `w × h` in cells
-    (1–4 each). Size is chosen in the widget's settings: a 2×2 grid button opens a 4×4
-    pad where you drag out a rectangle. Widgets start from a preset (`defaultSize`:
-    small 1×1, medium 2×1, large 2×2); old saves with a named `size` are converted.
-    Dropping onto occupied cells moves the others to the nearest free cell; empty rows
-    are removed. Under 961 px wide, widgets flow in reading order (max 2 columns on
+    (1–4 each). Size is chosen in the widget's settings: a 4×4 pad, always shown in its
+    own box at the top, with the current shape filled in. The top-left cell is fixed;
+    the pointer moves the bottom-right corner (outline preview) and a click / tap sets
+    it. Widgets start from a preset (`defaultSize`: small 1×1, medium 2×1, large 2×2);
+    old saves with a named `size` are converted. Widgets can be placed anywhere: gaps
+    and empty rows are kept (edit-mode cells fill the screen plus two spare rows).
+    Dropping onto occupied cells moves the others to the nearest free cell. Under 961 px wide, widgets flow in reading order (max 2 columns on
     tablets, 1 on phones) and dragging reorders them. Arrow keys move a focused card.
   - Board settings live in `localStorage["morningboard:prefs"]` (`{ glass: "frosted" |
     "liquid" }`). theme.js applies `data-glass` on `<html>` before first paint. Liquid

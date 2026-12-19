@@ -45,7 +45,7 @@ export default {
             ? h('span', { class: 'open-empty' }, `${promptFor(key)} Tap to write it down.`)
             : [
                 entry.title ? h('span', { class: 'dream-title' }, entry.title) : null,
-                entry.text ? h('span', { class: 'journal-preview dream-preview' }, entry.text) : null,
+                entry.text ? h('span', { class: 'journal-preview dream-preview', 'data-fit': '' }, entry.text) : null,
                 entry.tags?.length
                   ? h('span', { class: 'dream-tags' }, entry.tags.map((t) => h('span', { class: 'dream-tag', dataset: { tag: t } }, TAGS.find(([id]) => id === t)?.[1] || t)))
                   : null,

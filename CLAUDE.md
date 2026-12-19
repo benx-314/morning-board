@@ -20,7 +20,13 @@ Supabase.
     it. Widgets start from a preset (`defaultSize`: small 1×1, medium 2×1, large 2×2);
     old saves with a named `size` are converted. Widgets can be placed anywhere: gaps
     and empty rows are kept (edit-mode cells fill the screen plus two spare rows).
-    Dropping onto occupied cells moves the others to the nearest free cell. Under 961 px wide, widgets flow in reading order (max 2 columns on
+    Dropping onto occupied cells moves the others to the nearest free cell.
+    **Every widget must work at every size (1×1 to 4×4) and on phones.** Card bodies
+    are CSS containers (`container-type: size` from 601 px up, `inline-size` on
+    phones), so widgets scale text with `cqi` / `cqb` units, use `@container` queries
+    and `.card[data-w][data-h]` selectors. app.js sets `data-overflow` on card bodies
+    and `[data-fit]` previews whose content doesn't fit; CSS fades their bottom edge
+    instead of cutting text mid-line. Under 961 px wide, widgets flow in reading order (max 2 columns on
     tablets, 1 on phones) and dragging reorders them. Arrow keys move a focused card.
   - Board settings live in `localStorage["morningboard:prefs"]` (`{ glass: "frosted" |
     "liquid" }`). theme.js applies `data-glass` on `<html>` before first paint. Liquid
@@ -66,6 +72,10 @@ journal and drawing (one entry / picture per day; clicking the card opens a cent
 popup over the blurred board; drawings are saved as WebP, last 30 days kept),
 dream journal (popup like the journal, with a title, text and tags: lucid / vivid /
 recurring / nightmare; the card shows last night's dream and a streak of mornings),
+goals (long-term goals with deadlines in `state.goals`; each has a bar for how
+much of the time from setting it to its deadline has passed, green → orange in the last
+quarter → red when overdue; 1×1 shows the nearest goal large, one-row cards show one
+line per goal; clicking opens a popup to add, edit, complete or delete goals),
 running science (one hand-checked running science fact per day with its source, from
 a list in `runfact.js`; "Another" shows the next one).
 Server-backed: running news (`api/running-news.js` merges RSS from LetsRun, Canadian

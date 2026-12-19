@@ -155,6 +155,28 @@ const cardFor = (id) => grid.querySelector(`.card[data-id="${CSS.escape(id)}"]`)
 
 // ---------- rendering ----------
 
+// Marks card bodies (and [data-fit] previews inside them) whose content doesn't fit,
+// so CSS can fade the bottom edge instead of cutting text mid-line. The fade on a
+// scrolling body goes away once it's scrolled to the end.
+let fitQueued = false;
+function checkFit() {
+  fitQueued = false;
+  for (const el of grid.querySelectorAll('.card-body, .card-body [data-fit]')) {
+    const over = el.scrollHeight > el.clientHeight + 1;
+    el.toggleAttribute('data-overflow', over);
+    el.toggleAttribute('data-scrolled-end', over && el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
+  }
+}
+const queueFit = () => {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(checkFit);
+};
+const fitResize = new ResizeObserver(queueFit);
+new MutationObserver(queueFit).observe(grid, { childList: true, subtree: true, characterData: true });
+grid.addEventListener('scroll', queueFit, { capture: true, passive: true });
+document.fonts?.ready.then(queueFit);
+
 function renderBody(widget, card) {
   cleanups.get(widget.id)?.();
   cleanups.delete(widget.id);
@@ -186,6 +208,7 @@ function buildCard(widget) {
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${def.title} settings and size`, onclick: () => openSettings(widget.id) }, icon('settings')),
         h('button', { type: 'button', class: 'icon-btn danger', 'aria-label': `Remove ${def.title}`, onclick: () => removeWidget(widget.id) }, icon('close')))),
     h('div', { class: 'card-body' }));
+  fitResize.observe(card.querySelector('.card-body'));
   card.addEventListener('pointerdown', (e) => startDrag(e, widget.id));
   card.addEventListener('keydown', (e) => keyMove(e, widget.id));
   return card;

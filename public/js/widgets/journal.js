@@ -32,7 +32,7 @@ export default {
         h('button', { type: 'button', class: 'card-open', 'data-hold-ok': '', 'aria-label': 'Open journal', onclick: () => api.openPanel() },
           h('span', { class: 'open-eyebrow' }, dayLabel(key)),
           text
-            ? h('span', { class: 'journal-preview' }, text)
+            ? h('span', { class: 'journal-preview', 'data-fit': '' }, text)
             : h('span', { class: 'open-empty' }, `${promptFor(key)} Tap to write.`)));
     };
     draw();

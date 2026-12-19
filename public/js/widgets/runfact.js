@@ -71,7 +71,7 @@ export default {
       body.replaceChildren(
         h('div', { class: 'fact' },
           h('span', { class: 'fact-topic' }, topic),
-          h('p', { class: 'fact-text' }, text),
+          h('p', { class: 'fact-text', 'data-fit': '' }, text),
           h('div', { class: 'fact-foot' },
             h('span', { class: 'fact-source' }, source),
             h('button', {

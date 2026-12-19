@@ -20,7 +20,8 @@ import checklist from './checklist.js';
 import dream from './dream.js';
 import runnews from './runnews.js';
 import runfact from './runfact.js';
+import goal from './goal.js';
 
-export const WIDGETS = [greeting, checklist, todo, journal, dream, drawing, runnews, runfact, note, countdown];
+export const WIDGETS = [greeting, checklist, todo, goal, journal, dream, drawing, runnews, runfact, note, countdown];
 
 export const byType = Object.fromEntries(WIDGETS.map((w) => [w.type, w]));

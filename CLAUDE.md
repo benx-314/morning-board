@@ -72,10 +72,13 @@ journal and drawing (one entry / picture per day; clicking the card opens a cent
 popup over the blurred board; drawings are saved as WebP, last 30 days kept),
 dream journal (popup like the journal, with a title, text and tags: lucid / vivid /
 recurring / nightmare; the card shows last night's dream and a streak of mornings),
-goals (long-term goals with deadlines in `state.goals`; each has a bar for how
-much of the time from setting it to its deadline has passed, green → orange in the last
-quarter → red when overdue; 1×1 shows the nearest goal large, one-row cards show one
-line per goal; clicking opens a popup to add, edit, complete or delete goals),
+goals (one deadline per widget, `state.deadline` / `state.start`, shared by all its
+goals in `state.goals`; add another Goals widget for another date; one bar shows how
+much of the time from setting the deadline to the deadline has passed, green → orange
+in the last quarter → red when overdue; 1×1 shows the countdown large with "N of M
+done", bigger cards also list the goals; clicking opens a popup to set the deadline
+and add, edit, complete or delete goals; old saves with per-goal dates are converted
+on read),
 running science (one hand-checked running science fact per day with its source, from
 a list in `runfact.js`; "Another" shows the next one).
 Server-backed: running news (`api/running-news.js` merges RSS from LetsRun, Canadian

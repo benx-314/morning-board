@@ -1,5 +1,6 @@
 // Small RSS 2.0 / Atom parser with no DOM, so the same code runs in the browser and in
-// the Vercel functions in api/. It only pulls out what the widgets show: title, link, date.
+// the Vercel functions in api/. It only pulls out what the widgets show: title, link,
+// date and a short plain-text summary.
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
 
@@ -26,6 +27,12 @@ const tag = (block, name) => {
 // Only http(s) links are kept, so a feed can't smuggle in a javascript: URL.
 const safeLink = (url) => (/^https?:\/\//i.test(url) ? url : '');
 
+// Descriptions are often escaped HTML, so what decode() returns can still hold tags.
+function summarize(text) {
+  const clean = decode(text).replace(/\s*(Continue reading|Read more|The post )[\s\S]*$/i, '');
+  return clean.length > 220 ? `${clean.slice(0, 220).replace(/\s+\S*$/, '')}…` : clean;
+}
+
 export function parseFeed(xml, limit = 20) {
   const items = [];
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];
@@ -35,7 +42,7 @@ export function parseFeed(xml, limit = 20) {
     if (!link) link = block.match(/<link[^>]*href="([^"]+)"/i)?.[1] || '';
     const when = Date.parse(tag(block, 'pubDate') || tag(block, 'published') || tag(block, 'updated') || tag(block, 'dc:date'));
     link = safeLink(decode(link));
-    if (title && link) items.push({ title, link, date: Number.isFinite(when) ? new Date(when).toISOString() : null });
+    if (title && link) items.push({ title, link, date: Number.isFinite(when) ? new Date(when).toISOString() : null, summary: summarize(tag(block, 'description') || tag(block, 'summary')) });
   }
   return items;
 }

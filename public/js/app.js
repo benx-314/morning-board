@@ -42,9 +42,27 @@ const ICONS = {
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
 };
+// One per widget type, for the "Add a widget" grid.
+const WIDGET_ICONS = {
+  greeting: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>',
+  weather: '<path d="M8 19h8.6a3.6 3.6 0 0 0 .6-7.15 5.2 5.2 0 0 0-10-1A4.1 4.1 0 0 0 8 19z"/><path d="M4.5 8.5a4 4 0 0 1 5.6-3.9"/>',
+  news: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7.5 9h5v4h-5zM15.5 9h1.5M15.5 12.5H17M7.5 16H17"/>',
+  fact: '<path d="M9.2 17.5h5.6M10.2 20.5h3.6M12 3.5a6 6 0 0 0-3.4 10.9c.4.3.6.8.6 1.3h5.6c0-.5.2-1 .6-1.3A6 6 0 0 0 12 3.5z"/>',
+  checklist: '<path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
+  todo: '<path d="M4 6.5l1.4 1.4L8 5.3M4 13l1.4 1.4L8 11.8M11.5 7H20M11.5 13.5H20M11.5 19.5H20M5 19.5h1.5"/>',
+  goal: '<path d="M6 21V4M6 5h11l-2.4 3.5L17 12H6"/>',
+  countdown: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 4.5 8 4.5 8 8.5s-8 4-8 8.500M16 3.5c0 4.500-8 4.500-8 8.500s8 4 8 8.500"/>',
+  journal: '<path d="M6 4h11a1.500 1.500 0 0 1 1.500 1.500V20H7.500A1.500 1.500 0 0 1 6 18.500zM9.500 4v16M12.500 8.500h3"/>',
+  dream: '<path d="M19 14.500A7.500 7.500 0 1 1 9.500 5a7.500 7.500 0 0 0 9.500 9.500z"/><path d="M15.500 4.500h3.500l-3.500 4H19"/>',
+  drawing: '<path d="M4.500 19.500l1-4L16 5a2.100 2.100 0 0 1 3 3L8.500 18.500zM14 7l3 3"/>',
+  note: '<path d="M9.500 8C7 9 6 11 6 13.500V17h4.500v-4.500H8M18 8c-2.500 1-3.500 3-3.500 5.500V17H19v-4.500h-2.500"/>',
+  runnews: '<path d="M3.500 16.500v-5l3 .5 3-3.500 3.500 4.500 6 1.500a2 2 0 0 1 1.500 2v1a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM11 9.500l1.500-1M12.800 11.500l1.500-1"/>',
+  runfact: '<path d="M10 3.500h4M10.500 3.500v6L5.500 18a1.700 1.700 0 0 0 1.500 2.500h10a1.700 1.700 0 0 0 1.500-2.500l-5-8.500v-6M8 15h8"/>',
+};
 function icon(name) {
   const t = document.createElement('template');
-  t.innerHTML = ICONS[name];
+  t.innerHTML = ICONS[name]
+    || `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WIDGET_ICONS[name] || ''}</svg>`;
   return t.content.firstElementChild;
 }
 const byReadingOrder = (a, b) => a.y - b.y || a.x - b.x;
@@ -537,8 +555,9 @@ document.getElementById('add-widget').addEventListener('click', () => {
   pickerList.replaceChildren(...WIDGETS.map((def) =>
     h('li', {},
       h('button', { type: 'button', onclick: () => { picker.close(); addWidget(def.type); } },
+        h('span', { class: 'picker-icon' }, icon(def.type)),
         h('strong', {}, def.title),
-        h('span', {}, def.description)))));
+        h('span', { class: 'picker-desc' }, def.description)))));
   picker.showModal();
 });
 

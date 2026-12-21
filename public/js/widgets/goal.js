@@ -96,7 +96,7 @@ export default {
           h('span', { class: 'goal-meta' }, allDone ? tally : `${tally} · ${Math.round(progress(s, today) * 100)}% of the time gone`)),
         goals.length
           ? h('ul', { class: 'goal-list' }, goals.map((g) => h('li', { class: 'goal', dataset: { done: g.done ? '1' : '0' } },
-            h('span', { class: 'goal-mark', 'aria-hidden': 'true' }, g.done ? '✓' : ''),
+            h('span', { class: 'goal-mark', 'aria-hidden': 'true' }),
             h('span', { class: 'goal-text' }, g.text))))
           : h('span', { class: 'open-empty' }, 'Tap to add goals.'),
         h('span', { class: 'goal-tally' }, tally)));

@@ -21,7 +21,13 @@ import dream from './dream.js';
 import runnews from './runnews.js';
 import runfact from './runfact.js';
 import goal from './goal.js';
+import weather from './weather.js';
+import news from './news.js';
+import fact from './fact.js';
 
-export const WIDGETS = [greeting, checklist, todo, goal, journal, dream, drawing, runnews, runfact, note, countdown];
+export const WIDGETS = [
+  greeting, weather, news, fact, checklist, todo, goal, countdown,
+  journal, dream, drawing, note, runnews, runfact,
+];
 
 export const byType = Object.fromEntries(WIDGETS.map((w) => [w.type, w]));

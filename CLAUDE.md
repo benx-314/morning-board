@@ -54,11 +54,18 @@ Supabase.
 - **Caching:** API responses set `Cache-Control: s-maxage=…, stale-while-revalidate=…`
   so Vercel's CDN absorbs repeat requests. The browser also caches the last result per
   widget so the page paints instantly.
-- **Local dev:** `python3 -m http.server 4173 -d public` (also in `.claude/launch.json`
-  as "static") serves the front end; `/api` calls 404 there and server-backed widgets
-  say so. Node isn't installed yet; once it is, a `node dev-server.js` should serve
-  `public/` and run `api/*.js` like Vercel (Node 20+). `package.json` sets
-  `"type": "module"` so the functions are ES modules.
+- **Local dev:** `python3 dev/serve.py` (in `.claude/launch.json` as "dev", port 4174).
+  Node isn't installed, so `dev/shim.js` runs the real `api/*.js` handlers in the page and
+  `dev/serve.py` proxies their outside requests. localStorage `dev:headers` fakes Vercel's
+  location headers. "static" (port 4173) serves only `public/`, so `/api` 404s there.
+  `package.json` sets `"type": "module"` so the functions are ES modules.
+- **Shared server code** is in `lib/` (`http.js` fetch + cache headers, `feeds.js` RSS
+  merging, `factbank.js` generated facts). Outside requests must go through `lib/http.js`:
+  the shim spots them by its User-Agent header.
+- **Location:** `public/js/place.js`. The board's home location is
+  `localStorage["morningboard:coords"]` (`{ lat, lon, name, region, country, approx }`),
+  set by the first weather widget, used by theme.js and local news; a `homechange` event
+  fires when it changes. First guess comes from Vercel's IP headers (`api/place.js`).
 - **RSS:** `public/js/rss.js` is a DOM-free RSS/Atom parser shared by the browser and
   `api/` (only http(s) links are kept).
 
@@ -81,21 +88,32 @@ and add, edit, complete or delete goals; old saves with per-goal dates are conve
 on read),
 running science (one hand-checked running science fact per day with its source, from
 a list in `runfact.js`; "Another" shows the next one).
-Server-backed: running news (`api/running-news.js` merges RSS from LetsRun, Canadian
-Running, iRunFar and optionally Runner's World; no key; sources picked in settings;
-CDN-cached 15 min, last result kept in widget state), weather (Open-Meteo), news (RSS feeds, optional Guardian API),
-AI headlines (Claude + web search), agenda (private ICS URL), morning brief / day
-debrief (Claude, from a summary of the other widgets).
+Done goals show a solid green disc with the tick cut out (CSS mask `--tick-disc`).
+Server-backed, no keys needed (news lists share `public/js/newsfeed.js`): running news
+(`api/running-news.js`: LetsRun, Canadian Running, iRunFar, optionally Runner's World);
+weather (`api/weather.js`: Open-Meteo forecast + air quality, US National Weather Service
+alerts; metric from the API, converted in the widget; each widget can have its own place;
+clicking opens the full forecast and place search); news (`api/news.js`: public RSS feeds by
+topic; local news and followed keywords use Google News RSS search, which Google allows for
+personal, non-commercial use only); fact of the day (`api/fact.js`: "Did you know" lines
+from Wikipedia in `lib/factbank.js`, picked by day + an optional loose category typed on the
+card or in settings; unusual subjects fall back to a live Wikipedia search. Refresh the bank
+about yearly with `python3 dev/build_facts.py`; text is CC BY-SA, so keep the article link).
+Not built yet: AI headlines (Claude + web search), agenda (private ICS URL), morning brief /
+day debrief (Claude, from a summary of the other widgets).
+
+The "Add a widget" dialog is a grid of icon + title + description; a new widget type needs
+an icon in `WIDGET_ICONS` in app.js.
 
 Widget modules live in `public/js/widgets/`; each exports
-`{ type, title, defaults, render(el, settings, ctx), settingsForm(settings) }` and is
+`{ type, title, description, defaultSize, defaults, fields, initialState, render, panel? }`
+(see the comment in index.js) and is
 registered in `public/js/widgets/index.js`.
 
 ## APIs and environment variables (set in Vercel → Project → Settings → Environment Variables)
 | Variable | Needed for | Required |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | AI headlines, brief / debrief | yes (paid) |
-| `GUARDIAN_API_KEY` | news keyword search | optional |
 | `BOARD_PASSPHRASE` | locks AI endpoints to people who know it | optional |
 | `CALENDAR_ICS_URL` | agenda widget default calendar | optional |
 

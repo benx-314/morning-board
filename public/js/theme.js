@@ -1,4 +1,4 @@
-// Picks the theme from the sun: light (white) between sunrise and sunset, dark (black)
+// Picks light or dark: the look's own choice (look.js), else from the sun: light (white) between sunrise and sunset, dark (black)
 // otherwise. Loaded as a blocking script in <head> so the first paint uses the right theme.
 //
 // Location: if a widget has saved coordinates in localStorage under
@@ -53,6 +53,8 @@
       var forced = new URLSearchParams(window.location.search).get('theme');
       if (forced === 'light' || forced === 'dark') return forced;
     } catch (e) { /* ignore */ }
+    var want = window.MorningLook ? window.MorningLook.mode() : 'auto';
+    if (want === 'light' || want === 'dark') return want;
     var now = new Date();
     var loc = location();
     var sun = sunTimes(now, loc.lat, loc.lon);
@@ -64,16 +66,9 @@
     var theme = pick();
     if (root.dataset.theme === theme) return;
     root.dataset.theme = theme;
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+    if (window.MorningLook) window.MorningLook.apply();
     document.dispatchEvent(new CustomEvent('themechange', { detail: theme }));
   }
-
-  // Widget glass style from board settings, applied before first paint.
-  try {
-    var prefs = JSON.parse(localStorage.getItem('morningboard:prefs') || '{}');
-    root.dataset.glass = prefs && prefs.glass === 'liquid' ? 'liquid' : 'frosted';
-  } catch (e) { root.dataset.glass = 'frosted'; }
 
   window.MorningTheme = { apply: apply, sunTimes: sunTimes, location: location };
   apply();

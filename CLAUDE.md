@@ -28,15 +28,32 @@ Supabase.
     and `[data-fit]` previews whose content doesn't fit; CSS fades their bottom edge
     instead of cutting text mid-line. Under 961 px wide, widgets flow in reading order (max 2 columns on
     tablets, 1 on phones) and dragging reorders them. Arrow keys move a focused card.
-  - Board settings live in `localStorage["morningboard:prefs"]` (`{ glass: "frosted" |
-    "liquid" }`). theme.js applies `data-glass` on `<html>` before first paint. Liquid
-    glass = clear tint, strong blur/saturation, a bright masked gradient rim and inner
-    glow on cards and the edit bar; the drawing popup's paper gets a glass frame.
-  - Theme: `public/js/theme.js` sets `data-theme` on `<html>`: light/white between
-    sunrise and sunset, dark/black otherwise. Uses saved coordinates in
+  - **Look** (`public/js/look.js`, blocking script before theme.js, `window.MorningLook`):
+    15 themes in `THEMES` (each needs `dark` and `light` colour lists; anything else falls
+    back to `BASE`), fonts in `FONTS`, and every appearance choice. Saved in
+    `localStorage["morningboard:prefs"]` as `{ theme, glass, custom: { <theme>: { …,
+    colors: { dark, light } } } }`: only what the visitor changed, kept per theme. It
+    writes CSS variables on `<html>` plus `data-look`, `data-glass` (`frosted | liquid |
+    solid`), `data-titles`, `data-motion`, and fires `lookchange`. Fonts other than System
+    load from Google Fonts, only when a theme or widget uses them (or the theme gallery is
+    opened). New CSS must use the variables (`--accent`, `--font-title`, `--pad`,
+    `--row`, `--scale`…), not fixed colours or sizes.
+  - `public/js/customize.js` builds Board settings: a drawer on the right (full popup on
+    phones) with the theme gallery and all controls, applied live.
+  - `public/js/scene.js` draws the theme's background scene (stars, leaves, snow, contours…)
+    on `#scene`, about 30 fps, still with reduced motion or "Moving background" off.
+  - Each widget has its own look in `widget.look` (`title` show/hide, `name`, `font`,
+    `size`, `align`, `accent`, `tint`, `bare`), set in its settings and applied by
+    `applyLook` in app.js. With the title hidden the body fills the card and centres.
+  - Liquid glass covers everything: cards, popups, bars and toasts blur what's behind them;
+    controls get the same sheen and edge without blur (the `:where()` list in styles.css:
+    add new controls there). Popups never scroll themselves, only their `.dialog-scroll`
+    does, so the glass rim stays on the frame.
+  - Theme: `public/js/theme.js` sets `data-theme` on `<html>`: the look's own
+    light / dark choice, or (auto) light between sunrise and sunset, dark otherwise. Uses saved coordinates in
     `localStorage["morningboard:coords"]` if a widget stored them, else estimates from
     the time zone. `?theme=light|dark` forces one for testing.
-  - Background: `public/js/background.js` draws blue/orange dust on two canvases
+  - Background: `public/js/background.js` draws dust in the theme's two glow colours on two canvases
     (grains + a low-res glow) following a curl-noise flow; pointer movement stirs it.
     One CSS `filter: blur()` on `.bg-blur` covers the whole background (haze + both
     canvases), so no individual specks are visible. Respects
@@ -70,9 +87,10 @@ Supabase.
   `api/` (only http(s) links are kept).
 
 ## Widgets
-Client-only: greeting + clock, to-do, note / quote, countdown, daily checklist
+Client-only: greeting + clock, to-do, daily message (type `note`: a
+message a day, your own, or a sticky note; note.js fits the text to the card), countdown, daily checklist
 (items in settings; card is a green ring filling clockwise with "done/total" in the
-middle; clicking opens an always-liquid-glass popup table, dates × tasks, with a
+middle; clicking opens a liquid-glass popup table (except with solid glass), dates × tasks, with a
 checkbox per cell; history kept locally in `state.log` and synced to Supabase when
 signed in, failed saves queued in `state.pending`),
 journal and drawing (one entry / picture per day; clicking the card opens a centred

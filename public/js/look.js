@@ -1,0 +1,213 @@
+// The board's look: themes, fonts and every appearance choice in Board settings.
+// Loaded as a blocking script before theme.js, so the first paint already has it.
+//
+// localStorage["morningboard:prefs"] = {
+//   theme: 'space',                // which theme
+//   glass: 'frosted' | 'liquid' | 'solid',  // missing = the theme's own
+//   custom: { space: { font, radius, …, colors: { dark: { accent }, light: {} } } }
+// }
+// Changes are kept per theme, so switching themes never loses them.
+(function () {
+  var root = document.documentElement;
+  var KEY = 'morningboard:prefs';
+  var SYSTEM = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+  // id: [label, CSS fallback, Google Fonts request ('' = already on the device)]
+  var FONTS = {
+    system: ['System', SYSTEM, ''],
+    inter: ['Inter', 'sans-serif', 'Inter:wght@300;400;500;600;700'],
+    grotesk: ['Space Grotesk', 'sans-serif', 'Space Grotesk:wght@300;400;500;600;700'],
+    outfit: ['Outfit', 'sans-serif', 'Outfit:wght@300;400;500;600;700'],
+    nunito: ['Nunito', 'sans-serif', 'Nunito:wght@300;400;500;600;700'],
+    quicksand: ['Quicksand', 'sans-serif', 'Quicksand:wght@300;400;500;600;700'],
+    rubik: ['Rubik', 'sans-serif', 'Rubik:wght@300;400;500;600;700'],
+    josefin: ['Josefin Sans', 'sans-serif', 'Josefin Sans:wght@300;400;500;600;700'],
+    baloo: ['Baloo 2', 'sans-serif', 'Baloo 2:wght@400;500;600;700'],
+    rajdhani: ['Rajdhani', 'sans-serif', 'Rajdhani:wght@300;400;500;600;700'],
+    orbitron: ['Orbitron', 'sans-serif', 'Orbitron:wght@400;500;600;700'],
+    lora: ['Lora', 'serif', 'Lora:wght@400;500;600;700'],
+    bitter: ['Bitter', 'serif', 'Bitter:wght@300;400;500;600;700'],
+    fraunces: ['Fraunces', 'serif', 'Fraunces:wght@300;400;500;600;700'],
+    playfair: ['Playfair Display', 'serif', 'Playfair Display:wght@400;500;600;700'],
+    cinzel: ['Cinzel', 'serif', 'Cinzel:wght@400;500;600;700'],
+    slab: ['Alfa Slab One', 'serif', 'Alfa Slab One'],
+    caveat: ['Caveat', 'cursive', 'Caveat:wght@400;500;600;700'],
+    mono: ['JetBrains Mono', 'monospace', 'JetBrains Mono:wght@300;400;500;600;700'],
+    pixel: ['VT323', 'monospace', 'VT323'],
+  };
+
+  // Colours, in order: page, card, text, accent, highlight, done, glow 1, glow 2.
+  var COLORS = ['bg', 'card', 'text', 'accent', 'second', 'ok', 'hazeA', 'hazeB'];
+  var BASE = {
+    mode: 'auto', glass: 'frosted', font: 'system', title: 'system', scene: 'none', sceneAmount: 100, dust: 100, motion: true,
+    size: 100, radius: 16, gap: 16, pad: 16, row: 190, width: 1280, opacity: 52, blur: 18, border: 1,
+    caps: 'upper', titleAlign: 'left', titles: true, spacing: 6, weight: 300,
+  };
+  var THEMES = {
+    classic: { name: 'Classic', about: 'Blue and orange dust, day and night',
+      dark: ['#000000', '#0c0e14', '#eef0f5', '#5b9bff', '#ff7a1a', '#7fc95a', '#3d7bff', '#ff7a1a'],
+      light: ['#ffffff', '#ffffff', '#11141a', '#2563eb', '#c2500a', '#3f9a2a', '#3d7bff', '#ff7a1a'] },
+    space: { name: 'Space', about: 'Stars, nebulas and shooting stars', mode: 'dark', font: 'grotesk', title: 'orbitron', scene: 'stars', dust: 70, radius: 20, gap: 18, opacity: 46, spacing: 14, weight: 400,
+      dark: ['#05040f', '#120f2b', '#ecebff', '#9d8bff', '#54d6ff', '#6fe3b0', '#5a2fd6', '#c03fa8'],
+      light: ['#eeedfb', '#ffffff', '#1b1740', '#5a3fd6', '#0b6f95', '#1f8a5b', '#a593ff', '#f5a3dc'] },
+    forest: { name: 'Forest', about: 'Mossy greens, drifting leaves', mode: 'auto', font: 'nunito', title: 'lora', scene: 'leaves', dust: 60, radius: 22, gap: 20, pad: 18, row: 196, caps: 'normal', spacing: 0, weight: 400,
+      dark: ['#07120b', '#12221a', '#edf4ea', '#8fd18a', '#e0b45c', '#8fd18a', '#1f7a45', '#6b7a1f'],
+      light: ['#f1f5ea', '#ffffff', '#1d2b1f', '#2f7440', '#8a5a12', '#3a8a46', '#8fcf8a', '#e3cf7a'] },
+    wild: { name: 'Wild', about: 'Savanna heat with a big-cat print', mode: 'light', font: 'bitter', title: 'slab', scene: 'spots', dust: 55, radius: 10, gap: 14, opacity: 68, border: 2, caps: 'normal', spacing: 1, weight: 400,
+      dark: ['#1a0f07', '#2b1a0e', '#fdf0dd', '#f2a03d', '#ff7147', '#b5cc5a', '#b8560f', '#7a2f12'],
+      light: ['#f7e6c4', '#fff8ea', '#33200f', '#a8480c', '#96350f', '#5c7a14', '#f0a040', '#d9682a'] },
+    ocean: { name: 'Ocean', about: 'Deep teal water and rising bubbles', mode: 'auto', font: 'quicksand', title: 'quicksand', scene: 'bubbles', dust: 80, radius: 30, gap: 18, pad: 20, caps: 'normal', spacing: 0, weight: 500,
+      dark: ['#01131c', '#06293a', '#e6f8fb', '#4fd6e0', '#ffb385', '#6fe0b0', '#0587a8', '#0a3fae'],
+      light: ['#e8f7fa', '#ffffff', '#0b2f3d', '#08718a', '#a8481c', '#138060', '#5fd0e0', '#7fa8ff'] },
+    summit: { name: 'Summit', about: 'Trail-map contours and granite', mode: 'light', font: 'rubik', title: 'rubik', scene: 'contours', dust: 35, radius: 8, gap: 12, opacity: 72, spacing: 10, weight: 500,
+      dark: ['#101416', '#1b2225', '#eef1ee', '#ff9553', '#8fc3b0', '#9ac96a', '#4a6a72', '#8a5a3a'],
+      light: ['#eceee6', '#ffffff', '#20282a', '#b04a12', '#2f6f5c', '#4f7f22', '#a9c3b8', '#e6b48c'] },
+    aurora: { name: 'Aurora', about: 'Northern lights over the snow line', mode: 'dark', font: 'outfit', title: 'outfit', scene: 'aurora', dust: 30, radius: 26, gap: 20, opacity: 38, blur: 26, caps: 'normal', spacing: 1, weight: 300,
+      dark: ['#030a14', '#0b1a28', '#e9fbf6', '#5ff0b8', '#c79bff', '#5ff0b8', '#12c98a', '#7a3fe0'],
+      light: ['#eef8f7', '#ffffff', '#10302f', '#0a7a5c', '#7540c0', '#0a7a5c', '#7fe6c4', '#c9a8ff'] },
+    winter: { name: 'Winter', about: 'Falling snow and pale blue light', mode: 'auto', font: 'nunito', title: 'josefin', scene: 'snow', dust: 45, radius: 24, gap: 18, spacing: 8, weight: 300,
+      dark: ['#0a1220', '#16233a', '#f0f6ff', '#a4d0ff', '#ff9a9a', '#93dcb0', '#3a6fb8', '#7f9fd0'],
+      light: ['#dfeaf6', '#ffffff', '#16283f', '#2766a8', '#b03a4a', '#2c7d4f', '#8fbdf0', '#b9c8ee'] },
+    rain: { name: 'Rainy day', about: 'Grey skies, soft type, cosy window', mode: 'dark', font: 'lora', title: 'caveat', scene: 'rain', dust: 50, radius: 14, gap: 16, pad: 18, caps: 'normal', spacing: 0, weight: 500,
+      dark: ['#12161b', '#1e252d', '#e8edf1', '#8fbad6', '#e8b27a', '#92c4a0', '#3f5a70', '#5a5a78'],
+      light: ['#dde3e8', '#f8fafb', '#232d36', '#2f6485', '#8f5316', '#3a7650', '#93adc0', '#b4b0c8'] },
+    neon: { name: 'Neon', about: 'Synthwave grid, glowing edges', mode: 'dark', font: 'rajdhani', title: 'orbitron', scene: 'grid', dust: 45, radius: 4, gap: 16, size: 108, opacity: 58, border: 1.5, spacing: 16, weight: 500,
+      dark: ['#0a0216', '#170a2c', '#fbeaff', '#ff4fd8', '#33e6ff', '#7dff9b', '#ff2fb0', '#2f5fff'],
+      light: ['#fdeefb', '#ffffff', '#2d0f3f', '#b3128f', '#07708a', '#1a7f3c', '#ff9fe6', '#9fd4ff'] },
+    terminal: { name: 'Terminal', about: 'Green on black, monospaced and tight', mode: 'dark', glass: 'solid', font: 'mono', title: 'mono', scene: 'none', dust: 0, radius: 0, gap: 8, pad: 14, size: 95, opacity: 96, blur: 0, caps: 'lower', spacing: 0, weight: 400,
+      dark: ['#020603', '#040c06', '#b8f5c0', '#4dff7c', '#ffc94d', '#4dff7c', '#0b6b28', '#0b6b28'],
+      light: ['#eef4ea', '#fbfdf9', '#12301a', '#14702f', '#825600', '#14702f', '#b5dcb8', '#b5dcb8'] },
+    arcade: { name: 'Arcade', about: 'Chunky pixels and drifting blocks', mode: 'dark', glass: 'solid', font: 'pixel', title: 'pixel', scene: 'pixels', dust: 0, radius: 0, gap: 18, size: 122, opacity: 94, blur: 0, border: 3, spacing: 4, weight: 400,
+      dark: ['#14122b', '#211d45', '#fff6d6', '#ffd23f', '#ff5d8f', '#5fe07a', '#3fa7ff', '#ff5d8f'],
+      light: ['#bfe3ff', '#fffbe8', '#2a2350', '#a3301c', '#7a3fb0', '#1d7a35', '#ffd23f', '#ff8fb0'] },
+    paper: { name: 'Paper', about: 'A quiet printed page', mode: 'light', glass: 'solid', font: 'fraunces', title: 'playfair', scene: 'none', dust: 0, radius: 2, gap: 22, pad: 20, row: 198, opacity: 100, blur: 0, caps: 'normal', titleAlign: 'center', spacing: 0, weight: 400,
+      dark: ['#1b1813', '#242019', '#f2eadb', '#e2a878', '#d98a6a', '#a8bf7a', '#4a3a28', '#4a3a28'],
+      light: ['#f4eee1', '#fffdf6', '#2a241b', '#8f3a1e', '#8f3a1e', '#56702a', '#e8dcc0', '#e8dcc0'] },
+    candy: { name: 'Candy', about: 'Round, bouncy pastels', mode: 'light', font: 'baloo', title: 'baloo', scene: 'bubbles', dust: 100, radius: 36, gap: 20, pad: 22, opacity: 66, border: 2, caps: 'normal', spacing: 0, weight: 600,
+      dark: ['#241226', '#3a1f3d', '#fff0f8', '#ff9ad0', '#ffd27a', '#8fe8b8', '#d0459a', '#5a5ae0'],
+      light: ['#fff0f7', '#ffffff', '#43203c', '#b8246f', '#8a4fc0', '#1d8055', '#ff9fd0', '#9fc4ff'] },
+    minimal: { name: 'Minimal', about: 'Black, white and nothing else', mode: 'auto', glass: 'solid', font: 'inter', title: 'inter', scene: 'none', dust: 0, radius: 6, gap: 10, opacity: 100, blur: 0, caps: 'normal', spacing: 0, weight: 300,
+      dark: ['#000000', '#0d0d0d', '#fafafa', '#fafafa', '#c8c8c8', '#fafafa', '#222222', '#222222'],
+      light: ['#ffffff', '#ffffff', '#0a0a0a', '#0a0a0a', '#4a4a4a', '#0a0a0a', '#dddddd', '#dddddd'] },
+  };
+  var SCENES = { none: 'None', stars: 'Stars', leaves: 'Leaves', fireflies: 'Fireflies', bubbles: 'Bubbles', snow: 'Snow', rain: 'Rain', aurora: 'Aurora', contours: 'Map contours', spots: 'Animal print', grid: 'Neon grid', pixels: 'Pixels' };
+
+  // Big numbers are sized for average-width digits; these fonts are wider or narrower.
+  var FACE = { orbitron: 0.68, slab: 0.8, cinzel: 0.86, mono: 0.84, playfair: 0.92, grotesk: 0.92, rajdhani: 1.12, pixel: 1.2, caveat: 1.15, baloo: 0.95 };
+
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function load() {
+    var p = {};
+    try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* storage blocked */ }
+    if (!p.theme && p.glass === 'frosted') delete p.glass; // older saves stored the default
+    if (!has(THEMES, p.theme)) p.theme = 'classic';
+    if (!p.custom || typeof p.custom !== 'object') p.custom = {};
+    return p;
+  }
+  var prefs = load();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* applies for this visit */ }
+  }
+  var mine = function () { return prefs.custom[prefs.theme] || {}; };
+
+  // The theme with the visitor's changes on top.
+  function current() {
+    var out = {}, k, c = mine(), t = THEMES[prefs.theme];
+    for (k in BASE) out[k] = has(c, k) ? c[k] : has(t, k) ? t[k] : BASE[k];
+    if (prefs.glass) out.glass = prefs.glass;
+    out.id = prefs.theme;
+    return out;
+  }
+  function colors(mode) {
+    var out = {}, own = (mine().colors || {})[mode] || {};
+    COLORS.forEach(function (k, i) { out[k] = own[k] || THEMES[prefs.theme][mode][i]; });
+    return out;
+  }
+
+  // Black or white, whichever reads better on the colour.
+  function ink(hex) {
+    var v = [1, 3, 5].map(function (i) {
+      var x = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] > 0.18 ? '#04060a' : '#ffffff';
+  }
+  var mix = function (a, pct, b) { return 'color-mix(in srgb, ' + a + ' ' + pct + '%, ' + b + ')'; };
+
+  var asked = {};
+  function loadFonts(ids) {
+    ids.forEach(function (id) {
+      if (!has(FONTS, id) || !FONTS[id][2] || asked[id]) return;
+      asked[id] = true;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(FONTS[id][2]).replace(/%20/g, '+').replace(/%3A/g, ':').replace(/%40/g, '@') + '&display=swap';
+      document.head.append(link);
+    });
+  }
+  function stack(id) {
+    var f = has(FONTS, id) ? FONTS[id] : FONTS.system;
+    return f[2] ? '"' + f[0] + '", ' + f[1] : f[1];
+  }
+
+  function apply() {
+    var mode = root.dataset.theme === 'light' ? 'light' : 'dark';
+    var s = current(), c = colors(mode), dark = mode === 'dark', own = mine();
+    var ownColors = (own.colors || {})[mode] || {};
+    root.dataset.look = s.id;
+    root.dataset.glass = s.glass;
+    root.dataset.motion = s.motion ? 'on' : 'off';
+    root.dataset.titles = s.titles ? 'on' : 'off';
+    // Liquid glass looks best rounder; sharp-cornered themes and own choices are kept.
+    var radius = s.glass === 'liquid' && !has(own, 'radius') && s.radius >= 12 ? Math.max(24, s.radius) : s.radius;
+    var glassTint = has(own, 'opacity') || ownColors.card;
+    var vars = {
+      '--bg': c.bg, '--text': c.text, '--muted': mix(c.text, 68, c.bg), '--accent': c.accent, '--accent-ink': ink(c.accent),
+      '--orange': c.second, '--blue': c.accent, '--ok': c.ok, '--haze-a': c.hazeA, '--haze-b': c.hazeB,
+      '--surface': mix(c.card, s.glass === 'solid' ? Math.max(s.opacity, 90) : s.opacity, 'transparent'),
+      '--surface-2': mix(mix(c.card, dark ? 88 : 97, c.text), 70, 'transparent'),
+      '--menu': mix(c.card, 97, 'transparent'),
+      '--field': dark ? mix(c.bg, 40, 'transparent') : mix(c.card, 75, 'transparent'),
+      '--border': mix(c.text, 12, 'transparent'),
+      '--lg-tint': glassTint ? mix(c.card, Math.round(s.opacity * 0.6), 'transparent') : '',
+      '--font': stack(s.font), '--font-title': stack(s.title), '--num-weight': s.weight, '--face': FACE[s.title] || 1,
+      '--scale': s.size / 100, '--radius': radius + 'px', '--gap': s.gap + 'px', '--pad': s.pad + 'px',
+      '--row': Math.round(s.row * Math.max(1, s.size / 100)) + 'px', '--board-width': s.width >= 2400 ? 'none' : s.width + 'px',
+      '--blur': s.blur ? 'blur(' + s.blur + 'px) saturate(150%)' : 'none', '--card-border': s.border + 'px',
+      '--title-case': { upper: 'uppercase', lower: 'lowercase', normal: 'none' }[s.caps], '--title-spacing': s.spacing / 100 + 'em',
+      '--title-align': s.titleAlign, '--dust': s.dust / 100,
+    };
+    for (var k in vars) { if (vars[k] === '') root.style.removeProperty(k); else root.style.setProperty(k, vars[k]); }
+    loadFonts([s.font, s.title]);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', c.bg);
+    document.dispatchEvent(new CustomEvent('lookchange'));
+  }
+
+  function changed() { save(); if (window.MorningTheme) window.MorningTheme.apply(); apply(); }
+
+  window.MorningLook = {
+    THEMES: THEMES, FONTS: FONTS, SCENES: SCENES, BASE: BASE, COLORS: COLORS,
+    current: current, colors: colors, apply: apply, stack: stack, face: function (id) { return FACE[id] || 1; }, loadFonts: loadFonts, ink: ink,
+    mode: function () { return current().mode; },
+    glass: function () { return prefs.glass || ''; },
+    setTheme: function (id) { if (has(THEMES, id)) { prefs.theme = id; changed(); } },
+    setGlass: function (g) { if (g) prefs.glass = g; else delete prefs.glass; changed(); },
+    // value undefined = back to the theme's own
+    set: function (key, value) {
+      var c = prefs.custom[prefs.theme] = mine();
+      if (value === undefined) delete c[key]; else c[key] = value;
+      changed();
+    },
+    setColor: function (mode, key, value) {
+      var c = prefs.custom[prefs.theme] = mine();
+      c.colors = c.colors || {};
+      c.colors[mode] = c.colors[mode] || {};
+      if (value === undefined) delete c.colors[mode][key]; else c.colors[mode][key] = value;
+      changed();
+    },
+    isOwn: function (key) { return has(mine(), key); },
+    isOwnColor: function (mode, key) { return !!((mine().colors || {})[mode] || {})[key]; },
+    reset: function () { delete prefs.custom[prefs.theme]; delete prefs.glass; changed(); },
+  };
+})();

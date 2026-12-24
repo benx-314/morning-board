@@ -2,8 +2,7 @@
 
 A one-page morning brief / day debrief dashboard made of widgets. Visitors add, remove,
 reorder (drag), resize and configure widgets; layout and settings are saved in the
-browser (localStorage). Signing in (Board settings) logs the daily checklist to
-Supabase.
+browser (localStorage). Signing in (Board settings) syncs the whole board to Supabase.
 
 ## Stack
 - **Front end:** plain HTML + CSS + vanilla JS (ES modules), no build step. Lives in
@@ -36,10 +35,15 @@ Supabase.
     writes CSS variables on `<html>` plus `data-look`, `data-glass` (`frosted | liquid |
     solid`), `data-titles`, `data-motion`, and fires `lookchange`. Fonts other than System
     load from Google Fonts, only when a theme or widget uses them (or the theme gallery is
-    opened). New CSS must use the variables (`--accent`, `--font-title`, `--pad`,
+    opened). "Save theme" stores the current look in `prefs.saved` (`my_…` ids, same shape as a
+    theme plus `base`, the preset it came from; `data-look` is the base). Margins are
+    `marginX` / `marginY`; the side margin gives way on narrow screens (`.grid` padding).
+    New CSS must use the variables (`--accent`, `--font-title`, `--pad`,
     `--row`, `--scale`…), not fixed colours or sizes.
   - `public/js/customize.js` builds Board settings: a drawer on the right (full popup on
-    phones) with the theme gallery and all controls, applied live.
+    phones): "Preset themes" (always open at first), "Customized themes" (saved ones), then all
+    controls, applied live; the footer's "Save theme" opens the naming popup. Say "widgets",
+    not "cards", in anything visitors read.
   - `public/js/scene.js` draws the theme's background scene (stars, leaves, snow, contours…)
     on `#scene`, about 30 fps, still with reduced motion or "Moving background" off.
   - Each widget has its own look in `widget.look` (`title` show/hide, `name`, `font`,
@@ -59,12 +63,19 @@ Supabase.
     canvases), so no individual specks are visible. Respects
     `prefers-reduced-motion`. Widget cards are frosted glass (`backdrop-filter`).
 - **Supabase** (project `morning-board`, ref `wnarkvuimznkopzhjwle`): email + password
-  accounts and the `checklist_log` table (`user_id, day, task, done`), with row-level
+  accounts, `board_data` (`user_id, key, value, updated_at`: the synced board) and the
+  `checklist_log` table (`user_id, day, task, done`), with row-level
   security so each person only sees their own rows; `anon` has no access. The browser
   talks to it directly through `public/js/cloud.js` using the project URL and the
   *publishable* key (safe to be public; RLS protects the data). Never put the secret /
   service-role key in `public/`. Schema changes go in `supabase/migrations/`.
-  Session is kept in `localStorage["morningboard:session"]`.
+  Session is kept in `localStorage["morningboard:session"]`. Sign-in takes an email or, for
+  Gmail, just the part before the @ (a password is always needed: the site is public).
+- **Sync** (`public/js/sync.js`, wired up in app.js): one row per item (`w:<id>` per widget,
+  `prefs`, `coords`; null = deleted). `board.sync.base` remembers what was last agreed, so
+  each item is taken, sent or merged. Incoming changes wait while the visitor is editing or
+  typing. State that is only downloaded data must be listed in the widget's `cache` so it
+  isn't synced.
 - **Back end:** Vercel serverless functions in `api/` (Node). Every call to an outside
   API (weather, news, Claude, calendar) goes through these. API keys are read from
   environment variables and must **never** reach the browser.
@@ -104,6 +115,9 @@ in the last quarter → red when overdue; 1×1 shows the countdown large with "N
 done", bigger cards also list the goals; clicking opens a popup to set the deadline
 and add, edit, complete or delete goals; old saves with per-goal dates are converted
 on read),
+text (`text.js`: decorative words that size themselves to the widget; fill, outline, shadow,
+glow, color split, screen lines and movement are layers that combine; "quick styles" are
+presets of those settings; starts with no title and no background via `defaultLook`),
 running science (one hand-checked running science fact per day with its source, from
 a list in `runfact.js`; "Another" shows the next one).
 Done goals show a solid green disc with the tick cut out (CSS mask `--tick-disc`).

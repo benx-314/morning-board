@@ -3,7 +3,10 @@
 //   type, title, description,
 //   defaultSize: 'small' | 'medium' | 'large',  // starting size (1×1, 2×1, 2×2); users pick any w × h later
 //   defaults: { ...settings },
-//   fields: [{ key, label, type: 'text'|'textarea'|'select'|'date'|'checkbox', options? }],
+//   fields: [{ key, label, type: 'text'|'textarea'|'select'|'date'|'checkbox'|'color'|'range', options? }],
+//   cache?: ['key', …],                      // state that is only downloaded data: not synced to the account
+//   defaultLook?: { title, bare, … },        // starting widget.look
+//   editor?(field) -> { el, stop }           // own settings layout; field(key) builds one of `fields`
 //   initialState?: () => ({ ... }),
 //   render(body, widget, api) -> optional cleanup function
 //   panel?(body, widget, api) -> optional cleanup; opened with api.openPanel() as a
@@ -24,10 +27,11 @@ import goal from './goal.js';
 import weather from './weather.js';
 import news from './news.js';
 import fact from './fact.js';
+import text from './text.js';
 
 export const WIDGETS = [
   greeting, weather, news, fact, checklist, todo, goal, countdown,
-  journal, dream, drawing, note, runnews, runfact,
+  journal, dream, drawing, note, text, runnews, runfact,
 ];
 
 export const byType = Object.fromEntries(WIDGETS.map((w) => [w.type, w]));

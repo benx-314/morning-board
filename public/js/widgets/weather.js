@@ -150,6 +150,7 @@ function choose(widget, api, place) {
 
 export default {
   type: 'weather',
+  cache: ['data', 'key', 'at'],
   title: 'Weather',
   description: 'Local conditions, hour by hour and 8 days ahead, with rain timing, air quality and alerts.',
   defaultSize: 'large',

@@ -1,4 +1,4 @@
-// Supabase connection (accounts + the daily checklist log), using plain fetch.
+// Supabase connection (accounts, the synced board, the daily checklist log), using plain fetch.
 //
 // The URL and *publishable* key below are meant to be public: they only let a browser
 // ask Supabase for things. What a signed-in person can read or write is decided by the
@@ -71,17 +71,31 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
   return res.status === 204 ? null : res.json().catch(() => null);
 }
 
+// "sam" is short for "sam@gmail.com"; other addresses are typed in full.
+const address = (name) => (name.includes('@') ? name : `${name}@gmail.com`);
+
+// Where a confirmation link lands: /#access_token=…&type=signup or /#error=…. The tokens
+// are dropped, not used: signing in from a link would let someone else's link attach this
+// board to their account. Returns a message to show, or ''.
+export function linkMessage() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.has('access_token') && !p.has('error_description')) return '';
+  history.replaceState(null, '', location.pathname + location.search);
+  return p.get('error_description') ? 'That link has expired or was already used. Try signing in.' : 'Email confirmed. Sign in from Settings to sync your board.';
+}
+
 export const cloud = {
   get user() { return session?.user || null; },
   signedIn: () => !!session,
 
-  async signIn(email, password) {
-    store(fromAuth(await authRequest('token?grant_type=password', { email, password })));
+  // name: an email address, or the part before @gmail.com.
+  async signIn(name, password) {
+    store(fromAuth(await authRequest('token?grant_type=password', { email: address(name), password })));
   },
 
   // Returns true when Supabase wants the address confirmed first (an email is sent).
   async signUp(email, password) {
-    const data = await authRequest('signup', { email, password });
+    const data = await authRequest(`signup?redirect_to=${encodeURIComponent(location.origin)}`, { email, password });
     if (data.access_token) { store(fromAuth(data)); return false; }
     return true;
   },
@@ -93,6 +107,15 @@ export const cloud = {
       fetch(`${SUPABASE_URL}/auth/v1/logout`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${t}` } }).catch(() => {});
     }
   },
+
+  // ---- the synced board (see sync.js) ----
+  boardIndex: () => rest('board_data?select=key,updated_at'),
+  boardItems: (keys) => rest(`board_data?select=key,value,updated_at${keys && keys.length < 40 ? `&key=in.(${encodeURIComponent(keys.map((k) => `"${k}"`).join())})` : ''}`),
+  saveBoardItems: (user_id, items) => rest('board_data?on_conflict=user_id,key&select=key,updated_at', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=representation',
+    body: items.map(({ key, value }) => ({ user_id, key, value })),
+  }),
 
   // ---- daily checklist log ----
   // Rows: { day: 'YYYY-MM-DD', task, done }.

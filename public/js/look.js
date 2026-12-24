@@ -4,6 +4,8 @@
 // localStorage["morningboard:prefs"] = {
 //   theme: 'space',                // which theme
 //   glass: 'frosted' | 'liquid' | 'solid',  // missing = the theme's own
+//   saved: { my_ab12: { name, base: 'space', …every setting, dark: […], light: […] } },
+//                                  // "Customized themes": the visitor's own, same shape as THEMES
 //   custom: { space: { font, radius, …, colors: { dark: { accent }, light: {} } } }
 // }
 // Changes are kept per theme, so switching themes never loses them.
@@ -40,7 +42,7 @@
   var COLORS = ['bg', 'card', 'text', 'accent', 'second', 'ok', 'hazeA', 'hazeB'];
   var BASE = {
     mode: 'auto', glass: 'frosted', font: 'system', title: 'system', scene: 'none', sceneAmount: 100, dust: 100, motion: true,
-    size: 100, radius: 16, gap: 16, pad: 16, row: 190, width: 1280, opacity: 52, blur: 18, border: 1,
+    size: 100, radius: 16, gap: 16, pad: 16, row: 190, marginX: 80, marginY: 24, opacity: 52, blur: 18, border: 1,
     caps: 'upper', titleAlign: 'left', titles: true, spacing: 6, weight: 300,
   };
   var THEMES = {
@@ -100,11 +102,32 @@
     var p = {};
     try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* storage blocked */ }
     if (!p.theme && p.glass === 'frosted') delete p.glass; // older saves stored the default
-    if (!has(THEMES, p.theme)) p.theme = 'classic';
+    return clean(p);
+  }
+  // Also used on what comes from the account, so a damaged save can't break the page.
+  function clean(p) {
+    var id, t, c, ok = {};
+    var colorsOk = function (l) { return Array.isArray(l) && l.length === COLORS.length && l.every(function (x) { return /^#[0-9a-f]{6}$/i.test(x); }); };
+    for (id in p.saved || {}) {
+      t = p.saved[id];
+      if (/^my_\w+$/.test(id) && t && typeof t === 'object' && colorsOk(t.dark) && colorsOk(t.light)) {
+        if (!has(THEMES, t.base)) t.base = 'classic';
+        ok[id] = t;
+      }
+    }
+    p.saved = ok;
+    if (!has(THEMES, p.theme) && !has(ok, p.theme)) p.theme = 'classic';
     if (!p.custom || typeof p.custom !== 'object') p.custom = {};
+    for (id in p.custom) {
+      c = p.custom[id];
+      // "Board width" became a side margin.
+      if (c && isFinite(c.width)) { c.marginX = c.width >= 2400 ? 0 : Math.max(0, Math.min(400, Math.round((window.innerWidth - c.width) / 2))); delete c.width; }
+    }
     return p;
   }
   var prefs = load();
+  function theme(id) { return has(prefs.saved, id) ? prefs.saved[id] : THEMES[id]; }
+  function isSaved() { return has(prefs.saved, prefs.theme); }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* applies for this visit */ }
   }
@@ -112,15 +135,15 @@
 
   // The theme with the visitor's changes on top.
   function current() {
-    var out = {}, k, c = mine(), t = THEMES[prefs.theme];
+    var out = {}, k, c = mine(), t = theme(prefs.theme);
     for (k in BASE) out[k] = has(c, k) ? c[k] : has(t, k) ? t[k] : BASE[k];
-    if (prefs.glass) out.glass = prefs.glass;
+    if (prefs.glass && !isSaved()) out.glass = prefs.glass;
     out.id = prefs.theme;
     return out;
   }
   function colors(mode) {
     var out = {}, own = (mine().colors || {})[mode] || {};
-    COLORS.forEach(function (k, i) { out[k] = own[k] || THEMES[prefs.theme][mode][i]; });
+    COLORS.forEach(function (k, i) { out[k] = own[k] || theme(prefs.theme)[mode][i]; });
     return out;
   }
 
@@ -154,7 +177,7 @@
     var mode = root.dataset.theme === 'light' ? 'light' : 'dark';
     var s = current(), c = colors(mode), dark = mode === 'dark', own = mine();
     var ownColors = (own.colors || {})[mode] || {};
-    root.dataset.look = s.id;
+    root.dataset.look = isSaved() ? prefs.saved[s.id].base : s.id; // the CSS touches of the theme it came from
     root.dataset.glass = s.glass;
     root.dataset.motion = s.motion ? 'on' : 'off';
     root.dataset.titles = s.titles ? 'on' : 'off';
@@ -172,7 +195,7 @@
       '--lg-tint': glassTint ? mix(c.card, Math.round(s.opacity * 0.6), 'transparent') : '',
       '--font': stack(s.font), '--font-title': stack(s.title), '--num-weight': s.weight, '--face': FACE[s.title] || 1,
       '--scale': s.size / 100, '--radius': radius + 'px', '--gap': s.gap + 'px', '--pad': s.pad + 'px',
-      '--row': Math.round(s.row * Math.max(1, s.size / 100)) + 'px', '--board-width': s.width >= 2400 ? 'none' : s.width + 'px',
+      '--row': Math.round(s.row * Math.max(1, s.size / 100)) + 'px', '--margin-x': s.marginX + 'px', '--margin-y': s.marginY + 'px',
       '--blur': s.blur ? 'blur(' + s.blur + 'px) saturate(150%)' : 'none', '--card-border': s.border + 'px',
       '--title-case': { upper: 'uppercase', lower: 'lowercase', normal: 'none' }[s.caps], '--title-spacing': s.spacing / 100 + 'em',
       '--title-align': s.titleAlign, '--dust': s.dust / 100,
@@ -186,13 +209,55 @@
 
   function changed() { save(); if (window.MorningTheme) window.MorningTheme.apply(); apply(); }
 
+  // The current look as a theme of its own (for "Save theme").
+  function snapshot(name) {
+    var s = current(), out = { name: name || '', base: isSaved() ? prefs.saved[prefs.theme].base : prefs.theme }, k;
+    for (k in BASE) out[k] = s[k];
+    ['dark', 'light'].forEach(function (m) { var c = colors(m); out[m] = COLORS.map(function (k) { return c[k]; }); });
+    return out;
+  }
+
   window.MorningLook = {
+    saved: function () { return prefs.saved; },
+    isSaved: isSaved,
+    theme: theme,
+    snapshot: snapshot,
+    // Saves the current look under a name and switches to it. The theme it was made from
+    // goes back to its own look, because the changes now live in the saved one.
+    saveTheme: function (name, id) {
+      var t = snapshot(name);
+      id = id || 'my_' + Date.now().toString(36);
+      delete prefs.custom[prefs.theme];
+      delete prefs.custom[id];
+      prefs.saved[id] = t;
+      prefs.theme = id;
+      changed();
+      return id;
+    },
+    renameTheme: function (id, name) { if (has(prefs.saved, id)) { prefs.saved[id].name = name; changed(); } },
+    removeTheme: function (id) {
+      if (!has(prefs.saved, id)) return;
+      if (prefs.theme === id) prefs.theme = prefs.saved[id].base;
+      delete prefs.saved[id];
+      delete prefs.custom[id];
+      changed();
+    },
+    // The saved choices, for syncing. null while nothing was ever changed.
+    dump: function () {
+      var any = prefs.theme !== 'classic' || prefs.glass || Object.keys(prefs.saved).length || Object.keys(prefs.custom).length;
+      return any ? JSON.parse(JSON.stringify(prefs)) : null;
+    },
+    restore: function (p) { prefs = clean(p && typeof p === 'object' ? p : {}); changed(); },
     THEMES: THEMES, FONTS: FONTS, SCENES: SCENES, BASE: BASE, COLORS: COLORS,
     current: current, colors: colors, apply: apply, stack: stack, face: function (id) { return FACE[id] || 1; }, loadFonts: loadFonts, ink: ink,
     mode: function () { return current().mode; },
-    glass: function () { return prefs.glass || ''; },
-    setTheme: function (id) { if (has(THEMES, id)) { prefs.theme = id; changed(); } },
-    setGlass: function (g) { if (g) prefs.glass = g; else delete prefs.glass; changed(); },
+    glass: function () { return (isSaved() ? mine().glass : prefs.glass) || ''; },
+    setTheme: function (id) { if (theme(id)) { prefs.theme = id; changed(); } },
+    setGlass: function (g) {
+      if (isSaved()) return this.set('glass', g || undefined); // a saved theme includes its glass
+      if (g) prefs.glass = g; else delete prefs.glass;
+      changed();
+    },
     // value undefined = back to the theme's own
     set: function (key, value) {
       var c = prefs.custom[prefs.theme] = mine();
@@ -208,6 +273,6 @@
     },
     isOwn: function (key) { return has(mine(), key); },
     isOwnColor: function (mode, key) { return !!((mine().colors || {})[mode] || {})[key]; },
-    reset: function () { delete prefs.custom[prefs.theme]; delete prefs.glass; changed(); },
+    reset: function () { delete prefs.custom[prefs.theme]; if (!isSaved()) delete prefs.glass; changed(); },
   };
 })();

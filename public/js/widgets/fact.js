@@ -8,6 +8,7 @@ const IDEAS = ['Space', 'Weird animals', 'Ancient history', 'Food', 'The ocean',
 
 export default {
   type: 'fact',
+  cache: ['facts', 'key', 'i'],
   title: 'Fact of the day',
   description: 'Something new every day, about anything or a subject you type, however vague.',
   defaultSize: 'medium',

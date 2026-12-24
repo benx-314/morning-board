@@ -6,7 +6,7 @@ import { h } from './dom.js';
 const look = window.MorningLook;
 const pct = (v) => `${v}%`;
 const px = (v) => `${v} px`;
-const COLOR_NAMES = { bg: 'Page', card: 'Cards', text: 'Text', accent: 'Accent', second: 'Highlight', ok: 'Done', hazeA: 'Glow 1', hazeB: 'Glow 2' };
+const COLOR_NAMES = { bg: 'Page', card: 'Widgets', text: 'Text', accent: 'Accent', second: 'Highlight', ok: 'Done', hazeA: 'Glow 1', hazeB: 'Glow 2' };
 const fontOptions = () => Object.entries(look.FONTS).map(([id, f]) => [id, f[0]]);
 
 const GROUPS = [
@@ -17,10 +17,10 @@ const GROUPS = [
     { key: 'weight', label: 'Big number weight', min: 300, max: 700, step: 100, show: String },
   ]],
   ['Colors', 'colors'],
-  ['Widget cards', [
+  ['Widgets', [
     { key: 'radius', label: 'Corner roundness', min: 0, max: 40, step: 1, show: px },
-    { key: 'opacity', label: 'Card opacity', min: 0, max: 100, step: 1, show: pct },
-    { key: 'blur', label: 'Blur behind cards', min: 0, max: 40, step: 1, show: px },
+    { key: 'opacity', label: 'Widget opacity', min: 0, max: 100, step: 1, show: pct },
+    { key: 'blur', label: 'Blur behind widgets', min: 0, max: 40, step: 1, show: px },
     { key: 'border', label: 'Border', min: 0, max: 4, step: 0.5, show: px },
     { key: 'pad', label: 'Inner spacing', min: 8, max: 28, step: 1, show: px },
   ]],
@@ -33,7 +33,8 @@ const GROUPS = [
   ['Layout', [
     { key: 'gap', label: 'Space between widgets', min: 0, max: 40, step: 1, show: px },
     { key: 'row', label: 'Row height', min: 170, max: 280, step: 2, show: px },
-    { key: 'width', label: 'Board width', min: 900, max: 2400, step: 20, show: (v) => (v >= 2400 ? 'Full' : px(v)) },
+    { key: 'marginX', label: 'Horizontal margin', min: 0, max: 400, step: 4, show: px },
+    { key: 'marginY', label: 'Vertical margin', min: 0, max: 200, step: 4, show: px },
   ]],
   ['Background', [
     { key: 'scene', label: 'Scene', options: () => Object.entries(look.SCENES) },
@@ -43,7 +44,8 @@ const GROUPS = [
   ]],
 ];
 
-const open = new Set();
+const PRESETS = 'Preset themes', MINE = 'Customized themes';
+let open = new Set();
 let host;
 
 function resetButton(isOwn, label, onclick) {
@@ -90,18 +92,88 @@ function segmented(label, name, options, value, onpick) {
       h('label', {}, h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => onpick(v) }), h('span', {}, l)))));
 }
 
-function themeCard(id, t, current) {
+function themeArt(el, t) {
   const mode = !t.mode || t.mode === 'auto' ? document.documentElement.dataset.theme : t.mode;
   const [bg, card, text, accent, second, , a, b] = t[mode] || t.dark;
-  const el = h('button', { type: 'button', class: 'theme-card', 'aria-pressed': String(id === current), onclick: () => { look.setTheme(id); draw(); } },
-    h('span', { class: 'theme-art', 'aria-hidden': 'true' },
-      h('span', { class: 'theme-mini' }, h('b', {}, 'Aa'), h('i'), h('i'))),
-    h('strong', {}, t.name),
-    h('span', { class: 'theme-about' }, t.about));
   const vars = { bg, card, text, accent, second, a, b, r: `${Math.min(14, (t.radius ?? 16) / 2)}px`, f: look.stack(t.title || 'system') };
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(`--t-${k}`, v);
   return el;
 }
+const themeInside = (name, about) => [
+  h('span', { class: 'theme-art', 'aria-hidden': 'true' }, h('span', { class: 'theme-mini' }, h('b', {}, 'Aa'), h('i'), h('i'))),
+  h('strong', {}, name),
+  h('span', { class: 'theme-about' }, about),
+];
+const basedOn = (t) => `Based on ${look.THEMES[t.base].name}`;
+
+function themeCard(id, t, current) {
+  return themeArt(h('button', { type: 'button', class: 'theme-card', 'aria-pressed': String(id === current), onclick: () => { look.setTheme(id); draw(); } },
+    ...themeInside(t.name, t.about || basedOn(t))), t);
+}
+
+function savedThemes(current) {
+  const list = Object.entries(look.saved());
+  if (!list.length) return [h('p', { class: 'muted tune-note' }, 'Nothing here yet. Change anything below, then press “Save theme” to keep it here.')];
+  return [h('div', { class: 'theme-grid', role: 'group', 'aria-label': MINE }, ...list.map(([id, t]) =>
+    h('div', { class: 'theme-slot' }, themeCard(id, t, current),
+      h('button', { type: 'button', class: 'theme-edit', 'aria-label': `Rename or delete ${t.name}`, title: 'Rename or delete', onclick: () => themeDialog(id) }, '✎'))))];
+}
+
+function group(name, ...children) {
+  const box = h('details', { class: 'group', open: open.has(name) }, h('summary', {}, name), h('div', { class: 'group-body' }, ...children));
+  box.addEventListener('toggle', () => (box.open ? open.add(name) : open.delete(name)));
+  return box;
+}
+
+// The naming popup. Without an id it saves the look on screen; with one it renames or
+// deletes that saved theme.
+const nameDialog = document.getElementById('theme-save');
+function themeDialog(id) {
+  const now = look.current().id;
+  const shown = id ? look.saved()[id] : look.snapshot();
+  const canUpdate = !id && look.isSaved();
+  const card = themeArt(h('div', { class: 'theme-card theme-preview' }, ...themeInside('', basedOn(shown))), shown);
+  const label = card.querySelector('strong');
+  const name = h('input', { type: 'text', name: 'name', maxlength: 40, required: true, autocomplete: 'off', placeholder: 'My theme' });
+  name.value = id ? shown.name : canUpdate ? look.saved()[now].name : '';
+  const showName = () => { label.textContent = name.value.trim() || 'My theme'; };
+  name.addEventListener('input', () => { name.setCustomValidity(''); showName(); });
+  showName();
+
+  const done = () => { nameDialog.close(); draw(); };
+  const read = () => {
+    if (!name.value.trim()) name.setCustomValidity('Give the theme a name.');
+    return name.reportValidity() ? name.value.trim() : '';
+  };
+  const unused = (want) => {
+    const names = new Set(Object.values(look.saved()).map((t) => t.name));
+    let out = want;
+    for (let n = 2; names.has(out); n++) out = `${want} ${n}`;
+    return out;
+  };
+  const saveNew = () => { const n = read(); if (n) { look.saveTheme(unused(n)); open.add(MINE); done(); } };
+  const remove = h('button', { type: 'button', class: 'btn btn-danger', onclick: () => {
+    if (remove.dataset.sure) { look.removeTheme(id); done(); return; }
+    remove.dataset.sure = '1';
+    remove.textContent = 'Delete for good?';
+  } }, 'Delete');
+  const main = id ? () => { const n = read(); if (n) { look.renameTheme(id, n); done(); } }
+    : canUpdate ? () => { const n = read(); if (n) { look.saveTheme(n, now); open.add(MINE); done(); } }
+      : saveNew;
+
+  nameDialog.replaceChildren(h('form', { class: 'dialog-inner', novalidate: '', onsubmit: (e) => { e.preventDefault(); main(); } },
+    h('header', { class: 'dialog-head' }, h('h2', { id: 'theme-save-title' }, id ? 'Edit theme' : 'Save theme'),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => nameDialog.close() }, '✕')),
+    h('div', { class: 'dialog-scroll theme-save-body' }, card, h('label', { class: 'field' }, h('span', {}, 'Name'), name)),
+    h('footer', { class: 'dialog-foot' },
+      id ? remove : null,
+      canUpdate ? h('button', { type: 'button', class: 'btn', onclick: saveNew }, 'Save as new') : null,
+      h('button', { type: 'submit', class: 'btn btn-primary' }, canUpdate ? 'Update theme' : 'Save'))));
+  nameDialog.showModal();
+  name.focus();
+  name.select();
+}
+nameDialog.addEventListener('click', (e) => { if (e.target === nameDialog) nameDialog.close(); });
 
 function draw() {
   const now = look.current();
@@ -109,24 +181,24 @@ function draw() {
   const top = scroller.scrollTop;
   const focused = host.contains(document.activeElement) ? [...host.querySelectorAll('button, input, select, summary')].indexOf(document.activeElement) : -1;
   host.replaceChildren(
-    h('div', { class: 'theme-grid', role: 'group', 'aria-label': 'Themes' }, ...Object.entries(look.THEMES).map(([id, t]) => themeCard(id, t, now.id))),
+    group(PRESETS, h('div', { class: 'theme-grid', role: 'group', 'aria-label': PRESETS }, ...Object.entries(look.THEMES).map(([id, t]) => themeCard(id, t, now.id)))),
+    group(MINE, ...savedThemes(now.id)),
     segmented('Light or dark', 'look-mode', [['auto', 'Follow the sun'], ['light', 'Light'], ['dark', 'Dark']], now.mode, (v) => { look.set('mode', v); draw(); }),
     segmented('Glass', 'look-glass', [['', 'Theme’s own'], ['frosted', 'Frosted'], ['liquid', 'Liquid'], ['solid', 'Solid']], look.glass(), (v) => { look.setGlass(v); draw(); }),
-    ...GROUPS.map(([name, items]) => {
-      const box = h('details', { class: 'group', open: open.has(name) }, h('summary', {}, name),
-        h('div', { class: 'group-body' }, ...(items === 'colors' ? colorControls() : items.map(control))));
-      box.addEventListener('toggle', () => (box.open ? open.add(name) : open.delete(name)));
-      return box;
-    }),
+    ...GROUPS.map(([name, items]) => group(name, ...(items === 'colors' ? colorControls() : items.map(control)))),
     h('div', { class: 'tune-foot' },
       h('span', { class: 'muted' }, 'Changes are kept separately for each theme.'),
-      h('button', { type: 'button', class: 'btn btn-small', onclick: () => { look.reset(); draw(); } }, `Reset ${look.THEMES[now.id].name}`)));
+      h('button', { type: 'button', class: 'btn btn-small', onclick: () => { look.reset(); draw(); } }, `Reset ${look.theme(now.id).name}`)));
   scroller.scrollTop = top;
   if (focused >= 0) host.querySelectorAll('button, input, select, summary')[focused]?.focus({ preventScroll: true });
 }
 
 export function showCustomize(el) {
   host = el;
-  look.loadFonts(Object.values(look.THEMES).map((t) => t.title || 'system')); // for the "Aa" previews
+  open = new Set([PRESETS]); // every time settings open
+  if (look.isSaved()) open.add(MINE);
+  look.loadFonts([...Object.values(look.THEMES), ...Object.values(look.saved())].map((t) => t.title || 'system')); // for the "Aa" previews
   draw();
 }
+
+export const saveThemeAs = () => themeDialog();

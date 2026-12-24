@@ -10,6 +10,7 @@ const SOURCES = [
 
 export default {
   type: 'runnews',
+  cache: ['items', 'key', 'at'],
   title: 'Running news',
   description: 'Latest headlines from running and racing sites.',
   defaultSize: 'medium',

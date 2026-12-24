@@ -1,4 +1,4 @@
-// Flowing blue / orange dust on a canvas behind the board.
+// Flowing two-colour dust on a canvas behind the board.
 //
 // - Particles follow a slowly changing curl-noise flow field, so they drift in
 //   swirls without bunching up or spreading out.
@@ -63,17 +63,18 @@ function start() {
   const STREAK = 5;             // streak length, in frames of motion
   const GLOW_SCALE = 0.25;      // glow canvas resolution
 
-  // [grain dim, grain bright, glow] per colour.
-  const PALETTES = {
-    dark: [
-      ['rgba(110,165,255,0.6)', 'rgba(190,215,255,0.95)', 'rgba(60,120,255,0.3)'],   // blue
-      ['rgba(255,150,60,0.6)', 'rgba(255,210,150,0.95)', 'rgba(255,110,20,0.3)'],   // orange
-    ],
-    light: [
-      ['rgba(40,100,235,0.45)', 'rgba(20,70,210,0.8)', 'rgba(40,110,255,0.22)'],
-      ['rgba(245,120,30,0.5)', 'rgba(225,95,10,0.85)', 'rgba(255,130,30,0.24)'],
-    ],
-  };
+  // [grain dim, grain bright, glow] per colour, made from the look's two glow colours.
+  const look = window.MorningLook;
+  function palette() {
+    const { hazeA, hazeB } = look.colors(theme);
+    const toward = theme === 'dark' ? 255 : 0, by = theme === 'dark' ? 0.6 : 0.2;
+    const [dim, bright, glow] = theme === 'dark' ? [0.6, 0.95, 0.3] : [0.47, 0.82, 0.23];
+    return [hazeA, hazeB].map((hex) => {
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const strong = rgb.map((v) => Math.round(v + (toward - v) * by));
+      return [`rgba(${rgb},${dim})`, `rgba(${strong},${bright})`, `rgba(${rgb},${glow})`];
+    });
+  }
 
   // ---------- state ----------
   let W = 0, H = 0, dpr = 1;
@@ -86,6 +87,7 @@ function start() {
   let frame = 0;
   let running = false;
   let theme = document.documentElement.dataset.theme || 'dark';
+  let pal = palette();
 
   function resize() {
     dpr = 1; // the whole background is blurred, so extra resolution would be wasted
@@ -173,7 +175,6 @@ function start() {
   }
 
   function draw() {
-    const pal = PALETTES[theme] || PALETTES.dark;
     const additive = theme === 'dark' ? 'lighter' : 'source-over';
 
     // Glow: soft dots on the small canvas; CSS scales it up and blurs it.
@@ -228,7 +229,12 @@ function start() {
     draw();
   }
 
-  const mode = () => (reduceMotion.matches ? still() : play());
+  function mode() {
+    const { dust, motion } = look.current();
+    if (!dust) running = false;            // nothing to see: don't spend battery on it
+    else if (reduceMotion.matches || !motion) still();
+    else play();
+  }
 
   // ---------- pointer stirring ----------
   let lastX = null, lastY = null;
@@ -262,11 +268,20 @@ function start() {
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { resize(); if (!running) still(); }, 150);
+    resizeTimer = setTimeout(() => { resize(); mode(); }, 150);
   });
   document.addEventListener('themechange', (e) => {
     theme = e.detail;
+    pal = palette();
     if (!running) draw();
+  });
+  let motionKey = '';
+  document.addEventListener('lookchange', () => {
+    theme = document.documentElement.dataset.theme || 'dark';
+    pal = palette();
+    const { dust, motion } = look.current();
+    const key = `${!!dust}${motion}`;
+    if (key !== motionKey) { motionKey = key; mode(); } else if (!running) draw();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) running = false;

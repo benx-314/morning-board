@@ -2,6 +2,7 @@ import { h, uid } from './dom.js';
 import { loadBoard, saveBoard } from './store.js';
 import { WIDGETS, byType } from './widgets/index.js';
 import { cloud } from './cloud.js';
+import { showCustomize } from './customize.js';
 
 // ---------- layout model ----------
 // The board is a 4-column grid. Each widget has a cell position (x, y) and a size in
@@ -12,7 +13,6 @@ import { cloud } from './cloud.js';
 const COLS = 4;
 const MAX_ROWS = 4;
 const PRESETS = { small: [1, 1], medium: [2, 1], large: [2, 2] };
-const PREFS_KEY = 'morningboard:prefs';
 const HOLD_DELAY = 120;  // ms before the ring appears (so ordinary clicks show nothing)
 const HOLD_FILL = 800;   // ms for the ring to fill
 
@@ -194,6 +194,8 @@ const fitResize = new ResizeObserver(queueFit);
 new MutationObserver(queueFit).observe(grid, { childList: true, subtree: true, characterData: true });
 grid.addEventListener('scroll', queueFit, { capture: true, passive: true });
 document.fonts?.ready.then(queueFit);
+document.fonts?.addEventListener?.('loadingdone', queueFit);
+document.addEventListener('lookchange', () => { queueFit(); if (editing) drawGuides(); });
 
 function renderBody(widget, card) {
   cleanups.get(widget.id)?.();
@@ -217,15 +219,49 @@ function renderBody(widget, card) {
   }
 }
 
+const titleOf = (widget) => widget.look?.name || byType[widget.type].title;
+
+// A widget's own look (Look section of its settings): widget.look = { title: 'show' |
+// 'hide', name, font, size, accent, tint, align, bare }. Anything missing follows the board.
+function applyLook(widget, card) {
+  const own = widget.look || {};
+  const { stack, loadFonts, ink, face } = window.MorningLook;
+  const set = (k, v) => (v ? card.style.setProperty(k, v) : card.style.removeProperty(k));
+  const title = titleOf(widget);
+  card.setAttribute('aria-label', title);
+  card.querySelector('.card-title').textContent = title;
+  card.dataset.title = own.title || 'board';
+  card.dataset.align = own.align || '';
+  card.toggleAttribute('data-bare', !!own.bare);
+  if (own.font) loadFonts([own.font]);
+  set('--font', own.font && stack(own.font));
+  set('--font-title', own.font && stack(own.font));
+  set('--face', own.font && String(face(own.font)));
+  set('--zoom', own.size && own.size !== 100 && String(own.size / 100));
+  set('--accent', own.accent);
+  set('--accent-ink', own.accent && ink(own.accent));
+  // A card colour brings its own readable text colour.
+  const tint = !own.bare && own.tint;
+  const text = tint && ink(tint);
+  set('--surface', tint && `color-mix(in srgb, ${tint} 88%, transparent)`);
+  set('--lg-tint', tint && `color-mix(in srgb, ${tint} 72%, transparent)`);
+  set('--text', text);
+  set('--muted', tint && `color-mix(in srgb, ${text} 78%, ${tint})`);
+  set('--border', tint && `color-mix(in srgb, ${text} 18%, transparent)`);
+  set('--surface-2', tint && `color-mix(in srgb, ${text} 10%, transparent)`);
+  set('--field', tint && `color-mix(in srgb, ${text} 8%, transparent)`);
+}
+
 function buildCard(widget) {
   const def = byType[widget.type];
-  const card = h('section', { class: 'card', dataset: { id: widget.id }, 'aria-label': def.title },
+  const card = h('section', { class: 'card', dataset: { id: widget.id, type: widget.type } },
     h('header', { class: 'card-head' },
       h('h2', { class: 'card-title' }, def.title),
       h('div', { class: 'card-tools' },
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': `${def.title} settings and size`, onclick: () => openSettings(widget.id) }, icon('settings')),
         h('button', { type: 'button', class: 'icon-btn danger', 'aria-label': `Remove ${def.title}`, onclick: () => removeWidget(widget.id) }, icon('close')))),
     h('div', { class: 'card-body' }));
+  applyLook(widget, card);
   fitResize.observe(card.querySelector('.card-body'));
   card.addEventListener('pointerdown', (e) => startDrag(e, widget.id));
   card.addEventListener('keydown', (e) => keyMove(e, widget.id));
@@ -600,7 +636,7 @@ function sizeField(widget) {
     for (let x = 1; x <= COLS; x++) {
       const cell = h('button', {
         type: 'button', class: 'size-cell', 'aria-label': `${x} wide by ${y} tall`,
-        dataset: x === 1 && y === 1 ? { x, y, anchor: '' } : { x, y },
+        dataset: { x, y },
       });
       cells.push(cell);
       pad.append(cell);
@@ -673,12 +709,69 @@ function sizeField(widget) {
     pad, inW, inH);
 }
 
+// Show / hide title and the widget's own look, the same for every widget.
+function ownColor(name, label, value, fallback) {
+  const on = h('input', { type: 'checkbox', name: `${name}_on`, checked: !!value });
+  const color = h('input', { type: 'color', name, value: value || fallback, 'aria-label': `${label} color` });
+  color.addEventListener('input', () => { on.checked = true; });
+  return h('div', { class: 'own-color' }, h('label', { class: 'field-check' }, on, h('span', {}, label)), color);
+}
+const titlesShown = (widget) => (widget.look?.title ? widget.look.title === 'show' : window.MorningLook.current().titles);
+
+function titleFields(widget) {
+  const name = h('input', { type: 'text', name: 'l_name', maxlength: 60, placeholder: byType[widget.type].title });
+  name.value = widget.look?.name || '';
+  return [
+    h('label', { class: 'switch-row' },
+      h('span', {}, h('strong', {}, 'Show title'), h('span', { class: 'muted' }, 'Without it, the contents fill the whole card.')),
+      h('input', { type: 'checkbox', name: 'l_title', class: 'switch', role: 'switch', checked: titlesShown(widget) })),
+    h('label', { class: 'field' }, h('span', {}, 'Title'), name),
+  ];
+}
+
+function lookFields(widget) {
+  const own = widget.look || {};
+  const { FONTS, colors } = window.MorningLook;
+  const now = colors(document.documentElement.dataset.theme);
+  const size = own.size || 100;
+  const out = h('output', {}, `${size}%`);
+  const range = h('input', { type: 'range', name: 'l_size', min: '70', max: '160', step: '5', 'aria-label': 'Text size', oninput: () => { out.textContent = `${range.value}%`; } });
+  range.value = size;
+  const select = (key, label, options) => h('label', { class: 'field' }, h('span', {}, label),
+    h('select', { name: key }, ...options.map(([v, l]) => h('option', { value: v, selected: v === (own[key.slice(2)] || '') }, l))));
+  return h('details', { class: 'group' }, h('summary', {}, 'This widget’s look'),
+    h('div', { class: 'group-body fields' },
+      select('l_font', 'Font', [['', 'Same as the board'], ...Object.entries(FONTS).map(([id, f]) => [id, f[0]])]),
+      select('l_align', 'Alignment', [['', 'Automatic'], ['left', 'Left'], ['center', 'Center']]),
+      h('div', { class: 'tune' }, h('span', { class: 'tune-label' }, 'Size of contents', out), range),
+      ownColor('l_accent', 'Own accent', own.accent, now.accent),
+      ownColor('l_tint', 'Own card color', own.tint, now.card),
+      h('label', { class: 'field field-check' }, h('input', { type: 'checkbox', name: 'l_bare', checked: !!own.bare }), h('span', {}, 'No card, just the contents'))));
+}
+
+function readLook(widget, data) {
+  const shown = data.has('l_title');
+  const look = {
+    title: shown === window.MorningLook.current().titles ? '' : shown ? 'show' : 'hide',
+    name: String(data.get('l_name') || '').trim(),
+    font: data.get('l_font'),
+    align: data.get('l_align'),
+    size: Number(data.get('l_size')) === 100 ? 0 : Number(data.get('l_size')),
+    accent: data.has('l_accent_on') ? data.get('l_accent') : '',
+    tint: data.has('l_tint_on') ? data.get('l_tint') : '',
+    bare: data.has('l_bare'),
+  };
+  widget.look = Object.fromEntries(Object.entries(look).filter(([, v]) => v)); // only what differs
+}
+
 function openSettings(id) {
   const widget = find(id);
   const def = byType[widget.type];
   editingId = id;
-  document.getElementById('settings-title').textContent = `${def.title} settings`;
-  settingsFields.replaceChildren(sizeField(widget), ...def.fields.map((f) => fieldFor(f, widget.settings[f.key])));
+  document.getElementById('settings-title').textContent = `${titleOf(widget)} settings`;
+  settingsFields.replaceChildren(
+    sizeField(widget), ...titleFields(widget), ...def.fields.map((f) => fieldFor(f, widget.settings[f.key])), lookFields(widget));
+  settingsFields.scrollTop = 0;
   settingsDialog.showModal();
 }
 
@@ -691,6 +784,8 @@ settingsForm.addEventListener('submit', (e) => {
     const name = `s_${f.key}`;
     widget.settings[f.key] = f.type === 'checkbox' ? data.has(name) : String(data.get(name) ?? '').trim();
   }
+  readLook(widget, data);
+  applyLook(widget, cardFor(widget.id));
   setSize(widget.id, Number(data.get('size_w')), Number(data.get('size_h')));
   persist();
   renderBody(widget, cardFor(widget.id));
@@ -699,23 +794,10 @@ settingsForm.addEventListener('submit', (e) => {
 
 // ---------- board settings ----------
 
-function loadPrefs() {
-  try { return { glass: 'frosted', ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return { glass: 'frosted' }; }
-}
-const prefs = loadPrefs();
-function applyPrefs() {
-  document.documentElement.dataset.glass = prefs.glass === 'liquid' ? 'liquid' : 'frosted';
-}
-function savePrefs() {
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked: applies for this visit */ }
-}
-applyPrefs();
-
 const boardDialog = document.getElementById('board-settings');
-const glassSwitch = document.getElementById('pref-glass');
 document.getElementById('board-settings-btn').prepend(icon('settings'));
 document.getElementById('board-settings-btn').addEventListener('click', () => {
-  glassSwitch.checked = prefs.glass === 'liquid';
+  showCustomize(document.getElementById('customize'));
   accountMsg.textContent = '';
   drawAccount();
   boardDialog.showModal();
@@ -763,11 +845,6 @@ document.getElementById('sign-out').addEventListener('click', () => {
   showToast('Signed out. The checklist keeps saving on this device.');
 });
 document.addEventListener('cloudchange', drawAccount);
-glassSwitch.addEventListener('change', () => {
-  prefs.glass = glassSwitch.checked ? 'liquid' : 'frosted';
-  applyPrefs();
-  savePrefs();
-});
 boardDialog.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]') || e.target === boardDialog) boardDialog.close();
 });
@@ -783,7 +860,7 @@ function openPanel(id) {
   const def = byType[widget.type];
   if (!def.panel || editing) return;
   closePanel();
-  document.getElementById('panel-title').textContent = def.panelTitle?.(widget) || def.title;
+  document.getElementById('panel-title').textContent = widget.look?.name || def.panelTitle?.(widget) || def.title;
   panel.dataset.type = widget.type;
   panelBody.replaceChildren();
   const api = {

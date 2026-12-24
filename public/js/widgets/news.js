@@ -16,6 +16,7 @@ const townOf = (widget) => {
 
 export default {
   type: 'news',
+  cache: ['items', 'key', 'at'],
   title: 'News',
   description: 'Top and local headlines, plus topics and keywords you pick.',
   defaultSize: 'large',

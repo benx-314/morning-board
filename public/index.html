@@ -72,11 +72,12 @@
       <div id="customize" class="customize"></div>
 
       <section class="account" aria-labelledby="account-title">
-        <h3 id="account-title">Supabase sync</h3>
+        <h3 id="account-title">Account and sync</h3>
         <form id="account-form" class="account-form">
-          <p class="muted">Sign in to log your daily checklist to Supabase, so your history is kept and follows you to other devices.</p>
-          <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required maxlength="200"></label>
+          <p class="muted">Sign in to keep your whole board in your account: widgets, entries, themes and settings. It then follows you to your other devices.</p>
+          <label class="field"><span>Username or email</span><input type="text" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="200"></label>
           <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required minlength="6" maxlength="200"></label>
+          <p class="muted account-hint">With a Gmail address, the part before @gmail.com is enough to sign in.</p>
           <p id="account-msg" class="account-msg" role="status" aria-live="polite"></p>
           <div class="account-actions">
             <button type="submit" value="signup" class="btn">Create account</button>
@@ -84,13 +85,20 @@
           </div>
         </form>
         <div id="account-in" class="account-in" hidden>
-          <p><span class="sync-dot" aria-hidden="true"></span>Logging to Supabase as <strong id="account-email"></strong></p>
+          <p><span class="sync-dot" aria-hidden="true"></span>Signed in as <strong id="account-email"></strong><br><span id="sync-status" class="muted" role="status"></span></p>
           <button type="button" class="btn btn-small" id="sign-out">Sign out</button>
         </div>
       </section>
       </div>
+      <footer class="dialog-foot settings-foot">
+        <button type="button" class="btn btn-primary" id="save-theme">Save theme</button>
+      </footer>
     </div>
   </dialog>
+
+  <dialog id="theme-save" class="dialog dialog-small" aria-labelledby="theme-save-title"></dialog>
+
+  <dialog id="sync-choice" class="dialog dialog-small" aria-labelledby="sync-choice-title"></dialog>
 
   <dialog id="settings" class="dialog" aria-labelledby="settings-title">
     <form id="settings-form" method="dialog" class="dialog-inner">

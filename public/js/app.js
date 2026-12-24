@@ -1,8 +1,10 @@
 import { h, uid } from './dom.js';
 import { loadBoard, saveBoard } from './store.js';
 import { WIDGETS, byType } from './widgets/index.js';
-import { cloud } from './cloud.js';
-import { showCustomize } from './customize.js';
+import { cloud, linkMessage } from './cloud.js';
+import { showCustomize, saveThemeAs } from './customize.js';
+import { createSync, hash } from './sync.js';
+import { getHome, setHome } from './place.js';
 
 // ---------- layout model ----------
 // The board is a 4-column grid. Each widget has a cell position (x, y) and a size in
@@ -56,6 +58,7 @@ const WIDGET_ICONS = {
   dream: '<path d="M19 14.500A7.500 7.500 0 1 1 9.500 5a7.500 7.500 0 0 0 9.500 9.500z"/><path d="M15.500 4.500h3.500l-3.500 4H19"/>',
   drawing: '<path d="M4.500 19.500l1-4L16 5a2.100 2.100 0 0 1 3 3L8.500 18.500zM14 7l3 3"/>',
   note: '<path d="M9.500 8C7 9 6 11 6 13.500V17h4.500v-4.500H8M18 8c-2.500 1-3.500 3-3.500 5.500V17H19v-4.500h-2.500"/>',
+  text: '<path d="M5 7.5V5h14v2.5M12 5v14M9 19h6"/>',
   runnews: '<path d="M3.500 16.500v-5l3 .5 3-3.500 3.500 4.500 6 1.500a2 2 0 0 1 1.500 2v1a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM11 9.500l1.500-1M12.800 11.500l1.500-1"/>',
   runfact: '<path d="M10 3.500h4M10.500 3.500v6L5.500 18a1.700 1.700 0 0 0 1.500 2.500h10a1.700 1.700 0 0 0 1.500-2.500l-5-8.500v-6M8 15h8"/>',
 };
@@ -129,6 +132,7 @@ function makeWidget(type) {
     y: 0,
     settings: { ...def.defaults },
     state: def.initialState ? def.initialState() : {},
+    ...(def.defaultLook ? { look: { ...def.defaultLook } } : {}),
   };
 }
 
@@ -138,10 +142,8 @@ function defaultBoard() {
   return { version: 2, widgets };
 }
 
-let board = loadBoard() || defaultBoard();
-board.widgets = board.widgets
-  .filter((w) => byType[w.type])
-  .map(({ size, ...w }) => {
+// Fills in what a saved widget is missing.
+function tidy({ size, ...w }) {
     // Older saves stored a named size (small / medium / large) instead of w × h.
     const [cw, ch] = Number.isFinite(w.w) && Number.isFinite(w.h)
       ? clampDims(w.w, w.h)
@@ -153,7 +155,10 @@ board.widgets = board.widgets
       settings: { ...byType[w.type].defaults, ...w.settings },
       state: w.state || (byType[w.type].initialState?.() ?? {}),
     };
-  });
+}
+// board.sync = { user, base } is what this board last agreed with the account (sync.js).
+let board = loadBoard() || defaultBoard();
+board.widgets = board.widgets.filter((w) => byType[w.type]).map(tidy);
 {
   // Older saves have no positions, or positions that no longer fit: re-pack in saved order.
   const valid = board.widgets.every((w, i) =>
@@ -164,10 +169,26 @@ board.widgets = board.widgets
 
 let warnedFull = false;
 const persist = () => {
+  sync.soon();
   if (saveBoard(board) || warnedFull) return;
   warnedFull = true;
   showToast('Browser storage is full, so recent changes may not be saved.');
 };
+const sync = createSync(cloud, {
+  items: accountItems,
+  apply: applyItems,
+  meta: () => board.sync,
+  setMeta: (m) => { board.sync = m; saveBoard(board); },
+  // Not while something is being typed, dragged, drawn or set up.
+  busy: () => editing || !!drag || !!hold || !!document.querySelector('dialog[open]')
+    || !!document.activeElement?.closest?.('.card :is(input, textarea, select)'),
+  untouched: () => {
+    const plain = (list) => hash(list.map(({ type, settings, state, look }) => ({ type, settings, state, look })).sort((a, b) => a.type.localeCompare(b.type)));
+    return plain(board.widgets) === plain(defaultBoard().widgets);
+  },
+  choose: askSyncChoice,
+  status: showSyncStatus,
+});
 const find = (id) => board.widgets.find((w) => w.id === id);
 const cardFor = (id) => grid.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
 
@@ -217,6 +238,107 @@ function renderBody(widget, card) {
     console.error(`Widget "${widget.type}" failed to render`, err);
     body.replaceChildren(h('p', { class: 'muted' }, 'This widget hit an error.'));
   }
+}
+
+// ---------- the account's copy (sync.js) ----------
+
+function accountItems() {
+  const out = {};
+  for (const w of board.widgets) {
+    const state = { ...w.state };
+    for (const k of byType[w.type].cache || []) delete state[k]; // downloaded data, not the visitor's
+    out[`w:${w.id}`] = { ...w, state };
+  }
+  const prefs = window.MorningLook.dump();
+  if (prefs) out.prefs = prefs;
+  const home = getHome();
+  if (home) out.coords = home;
+  return out;
+}
+
+function applyItems(items, how) {
+  const incoming = Object.entries(items).filter(([k]) => k.startsWith('w:'));
+  if (how === 'replace') board.widgets = [];
+  if (how === 'below') {
+    const rows = Math.max(0, ...incoming.map(([, w]) => (w?.y || 0) + (w?.h || 1)));
+    for (const w of board.widgets) w.y += rows;
+  }
+  const redraw = new Set();
+  for (const [key, value] of incoming) {
+    const id = key.slice(2);
+    const mine = find(id);
+    if (!value) {
+      board.widgets = board.widgets.filter((w) => w.id !== id);
+    } else if (byType[value.type]) {
+      const next = tidy({ ...value, id });
+      if (mine) {
+        // Same object, so a widget that is still loading something keeps working.
+        const kept = Object.fromEntries((byType[mine.type].cache || []).filter((k) => k in mine.state).map((k) => [k, mine.state[k]]));
+        delete mine.look;
+        Object.assign(mine, next, { state: { ...next.state, ...kept } });
+      } else {
+        board.widgets.push(next);
+      }
+      redraw.add(id);
+    }
+  }
+  if (how === 'replace' && !board.widgets.length) board.widgets = defaultBoard().widgets;
+  // Two devices may each have put something in the same place.
+  const placed = [];
+  for (const w of [...board.widgets].sort((a, b) => byReadingOrder(a, b) || a.id.localeCompare(b.id))) {
+    if (!Number.isInteger(w.x) || !Number.isInteger(w.y)) Object.assign(w, { x: 0, y: 0 });
+    if (!fits(w, w.x, w.y, placed)) Object.assign(w, nearestFree(w, placed));
+    placed.push(w);
+  }
+  if ('prefs' in items) window.MorningLook.restore(items.prefs);
+  if (items.coords && hash(items.coords) !== hash(getHome())) setHome(items.coords);
+  if (how) return render();
+  for (const c of [...grid.querySelectorAll('.card')]) {
+    if (find(c.dataset.id)) continue;
+    cleanups.get(c.dataset.id)?.();
+    cleanups.delete(c.dataset.id);
+    c.remove();
+  }
+  for (const id of redraw) {
+    const w = find(id);
+    let card = cardFor(id);
+    if (card) applyLook(w, card);
+    else { card = buildCard(w); grid.append(card); }
+    renderBody(w, card);
+  }
+  applyLayout();
+}
+
+// First sign-in on a device that already has a board of its own.
+function askSyncChoice(kind) {
+  const dialog = document.getElementById('sync-choice');
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  const options = kind === 'merge' ? [
+    ['below', 'Keep both', 'Your account’s board, with this device’s widgets added underneath.'],
+    ['account', 'Use my account’s board', 'This device’s widgets and their entries are removed.'],
+  ] : [
+    ['upload', 'Copy this board', 'Everything on this device is saved to your account.'],
+    ['fresh', 'Start with a new board', 'This device’s widgets and their entries are removed.'],
+  ];
+  return new Promise((resolve) => {
+    const pick = (v) => { dialog.oncancel = null; dialog.close(); resolve(v); };
+    dialog.oncancel = (e) => { e.preventDefault(); pick('out'); };
+    dialog.replaceChildren(h('div', { class: 'dialog-inner' },
+      h('header', { class: 'dialog-head' }, h('h2', { id: 'sync-choice-title' }, kind === 'merge' ? 'Two boards' : 'New account')),
+      h('div', { class: 'dialog-scroll sync-options' },
+        h('p', { class: 'muted' }, kind === 'merge' ? 'Your account already has a board, and this device has its own. What should happen?' : 'This device has a board from another account. What should this one start with?'),
+        ...options.map(([v, label, about]) => h('button', { type: 'button', class: 'btn', onclick: () => pick(v) }, h('strong', {}, label), h('span', { class: 'muted' }, about))),
+        h('button', { type: 'button', class: 'btn btn-small', onclick: () => pick('out') }, 'Not now, sign out'))));
+    dialog.showModal();
+  });
+}
+
+function showSyncStatus(state, message) {
+  const el = document.getElementById('sync-status');
+  el.closest('.account-in').dataset.state = state;
+  if (state === 'synced') el.textContent = `Everything is saved to your account (${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}).`;
+  if (state === 'error') el.textContent = `Couldn’t sync, will try again. (${message})`;
+  if (state === 'syncing' && !el.textContent) el.textContent = 'Syncing…';
 }
 
 const titleOf = (widget) => widget.look?.name || byType[widget.type].title;
@@ -608,12 +730,27 @@ function fieldFor(f, value) {
       h('input', { type: 'checkbox', name, checked: !!value }),
       h('span', {}, f.label));
   }
+  if (f.type === 'range') {
+    const out = h('output', {});
+    const input = h('input', { type: 'range', name, min: String(f.min), max: String(f.max), step: String(f.step), 'aria-label': f.label });
+    const label = () => { out.textContent = `${input.value}${f.unit ?? ''}`; };
+    input.value = value;
+    input.addEventListener('input', label);
+    input.addEventListener('sync', label); // set from code
+    label();
+    return h('div', { class: 'tune' }, h('span', { class: 'tune-label' }, f.label, out), input);
+  }
+  if (f.type === 'color') {
+    const input = h('input', { type: 'color', name, value });
+    return h('label', { class: 'field field-color' }, h('span', {}, f.label), input);
+  }
+  const choices = typeof f.options === 'function' ? f.options() : f.options;
   let control;
   if (f.type === 'textarea') {
     control = h('textarea', { name, maxlength: 2000 });
     control.value = value ?? '';
   } else if (f.type === 'select') {
-    control = h('select', { name }, ...f.options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+    control = h('select', { name }, ...choices.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
   } else {
     control = h('input', { type: f.type === 'date' ? 'date' : 'text', name, placeholder: f.placeholder || '', maxlength: 200 });
     control.value = value ?? '';
@@ -723,7 +860,7 @@ function titleFields(widget) {
   name.value = widget.look?.name || '';
   return [
     h('label', { class: 'switch-row' },
-      h('span', {}, h('strong', {}, 'Show title'), h('span', { class: 'muted' }, 'Without it, the contents fill the whole card.')),
+      h('span', {}, h('strong', {}, 'Show title'), h('span', { class: 'muted' }, 'Without it, the contents fill the whole widget.')),
       h('input', { type: 'checkbox', name: 'l_title', class: 'switch', role: 'switch', checked: titlesShown(widget) })),
     h('label', { class: 'field' }, h('span', {}, 'Title'), name),
   ];
@@ -741,12 +878,14 @@ function lookFields(widget) {
     h('select', { name: key }, ...options.map(([v, l]) => h('option', { value: v, selected: v === (own[key.slice(2)] || '') }, l))));
   return h('details', { class: 'group' }, h('summary', {}, 'This widget’s look'),
     h('div', { class: 'group-body fields' },
-      select('l_font', 'Font', [['', 'Same as the board'], ...Object.entries(FONTS).map(([id, f]) => [id, f[0]])]),
-      select('l_align', 'Alignment', [['', 'Automatic'], ['left', 'Left'], ['center', 'Center']]),
-      h('div', { class: 'tune' }, h('span', { class: 'tune-label' }, 'Size of contents', out), range),
-      ownColor('l_accent', 'Own accent', own.accent, now.accent),
-      ownColor('l_tint', 'Own card color', own.tint, now.card),
-      h('label', { class: 'field field-check' }, h('input', { type: 'checkbox', name: 'l_bare', checked: !!own.bare }), h('span', {}, 'No card, just the contents'))));
+      ...(byType[widget.type].ownText ? [] : [
+        select('l_font', 'Font', [['', 'Same as the board'], ...Object.entries(FONTS).map(([id, f]) => [id, f[0]])]),
+        select('l_align', 'Alignment', [['', 'Automatic'], ['left', 'Left'], ['center', 'Center']]),
+        h('div', { class: 'tune' }, h('span', { class: 'tune-label' }, 'Size of contents', out), range),
+        ownColor('l_accent', 'Own accent', own.accent, now.accent),
+      ]),
+      ownColor('l_tint', 'Own background color', own.tint, now.card),
+      h('label', { class: 'field field-check' }, h('input', { type: 'checkbox', name: 'l_bare', checked: !!own.bare }), h('span', {}, 'No background, just the contents'))));
 }
 
 function readLook(widget, data) {
@@ -764,13 +903,23 @@ function readLook(widget, data) {
   widget.look = Object.fromEntries(Object.entries(look).filter(([, v]) => v)); // only what differs
 }
 
+let editor = null; // a widget's own settings layout, while open
+function stopEditor() {
+  editor?.stop?.();
+  editor = null;
+}
+settingsDialog.addEventListener('close', stopEditor);
+
 function openSettings(id) {
   const widget = find(id);
   const def = byType[widget.type];
   editingId = id;
+  stopEditor();
+  const field = (key) => fieldFor(def.fields.find((f) => f.key === key), widget.settings[key]);
+  editor = def.editor?.(field) || null;
   document.getElementById('settings-title').textContent = `${titleOf(widget)} settings`;
   settingsFields.replaceChildren(
-    sizeField(widget), ...titleFields(widget), ...def.fields.map((f) => fieldFor(f, widget.settings[f.key])), lookFields(widget));
+    sizeField(widget), ...titleFields(widget), ...(editor ? [editor.el] : def.fields.map((f) => field(f.key))), lookFields(widget));
   settingsFields.scrollTop = 0;
   settingsDialog.showModal();
 }
@@ -782,7 +931,7 @@ settingsForm.addEventListener('submit', (e) => {
   const data = new FormData(settingsForm);
   for (const f of byType[widget.type].fields) {
     const name = `s_${f.key}`;
-    widget.settings[f.key] = f.type === 'checkbox' ? data.has(name) : String(data.get(name) ?? '').trim();
+    widget.settings[f.key] = f.type === 'checkbox' ? data.has(name) : f.type === 'range' ? Number(data.get(name)) : String(data.get(name) ?? '').trim();
   }
   readLook(widget, data);
   applyLook(widget, cardFor(widget.id));
@@ -803,7 +952,9 @@ document.getElementById('board-settings-btn').addEventListener('click', () => {
   boardDialog.showModal();
 });
 
-// Supabase account (signs in with email + password; see cloud.js).
+document.getElementById('save-theme').addEventListener('click', saveThemeAs);
+
+// Supabase account (signs in with username or email + password; see cloud.js).
 const accountForm = document.getElementById('account-form');
 const accountIn = document.getElementById('account-in');
 const accountMsg = document.getElementById('account-msg');
@@ -824,13 +975,17 @@ accountForm.addEventListener('submit', async (e) => {
   accountMsg.classList.remove('error');
   accountMsg.textContent = mode === 'signup' ? 'Creating your account…' : 'Signing in…';
   try {
+    if (mode === 'signup' && !email.includes('@')) throw new Error('Type your full email address to create an account.');
     if (mode === 'signup' && await cloud.signUp(email, password)) {
       accountMsg.textContent = 'Check your email and click the confirmation link, then come back and sign in.';
     } else {
       if (mode === 'signin') await cloud.signIn(email, password);
       accountMsg.textContent = '';
       accountForm.reset();
-      showToast('Signed in. Your daily checklist now logs to Supabase.');
+      boardDialog.close();
+      setEditing(false);
+      showToast('Signed in. Your board now saves to your account.');
+      sync.now();
     }
   } catch (err) {
     accountMsg.classList.add('error');
@@ -842,7 +997,7 @@ accountForm.addEventListener('submit', async (e) => {
 });
 document.getElementById('sign-out').addEventListener('click', () => {
   cloud.signOut();
-  showToast('Signed out. The checklist keeps saving on this device.');
+  showToast('Signed out. Your board stays on this device.');
 });
 document.addEventListener('cloudchange', drawAccount);
 boardDialog.addEventListener('click', (e) => {
@@ -919,6 +1074,11 @@ picker.addEventListener('click', (e) => {
 // ---------- start ----------
 
 render();
+sync.now();
+document.addEventListener('lookchange', () => sync.soon());
+document.addEventListener('homechange', () => sync.soon());
+const fromLink = linkMessage();
+if (fromLink) showToast(fromLink);
 
 try {
   if (!localStorage.getItem('morningboard:hint')) {

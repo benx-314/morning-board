@@ -25,7 +25,7 @@
   --haze-opacity: .32;
   --font-title: var(--font);
   --scale: 1; --face: 1; --num-weight: 300; --dust: 1;
-  --pad: 16px; --row: 190px; --margin-x: 80px; --margin-y: 24px; --card-border: 1px;
+  --pad-x: 16px; --pad-y: 16px; --row: 190px; --margin-x: 80px; --margin-y: 24px; --card-border: 1px;
   --title-case: uppercase; --title-spacing: .06em; --title-align: left;
   --haze-a: var(--blue); --haze-b: var(--orange);
   color-scheme: dark;
@@ -191,7 +191,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   align-items: center;
   gap: 4px;
   min-height: 40px;
-  padding: 8px 8px 0 var(--pad);
+  padding: calc(var(--pad-y) / 2) 8px 0 var(--pad-x);
 }
 .card-title {
   flex: 1;
@@ -209,7 +209,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 }
 .card-body {
   container-type: inline-size; /* widgets size their content to the card (cqi / cqb units) */
-  padding: 8px var(--pad) var(--pad);
+  padding: calc(var(--pad-y) / 2) var(--pad-x) var(--pad-y);
   zoom: var(--zoom, 1);
   flex: 1;
   min-width: 0;
@@ -231,8 +231,6 @@ body.editing .card-tools { display: inline-flex; }
 body.editing .card {
   cursor: grab;
   touch-action: none;
-  outline: 1.5px dashed color-mix(in srgb, var(--accent) 65%, transparent);
-  outline-offset: 2px;
 }
 body.editing .card-body { pointer-events: none; -webkit-user-select: none; user-select: none; }
 body.editing .card:focus-visible { outline: 2px solid var(--accent); }
@@ -245,9 +243,12 @@ body.editing .card:focus-visible { outline: 2px solid var(--accent); }
 
 .guide {
   z-index: 0;
-  border: 1.5px dashed var(--border);
   border-radius: var(--radius);
+  background: color-mix(in srgb, var(--page-text, var(--text)) 6%, transparent);
+  opacity: 0;
+  transition: opacity .15s;
 }
+.grid:has(.card.dragging) .guide { opacity: 1; } /* the cells only show while moving a widget */
 .drop-marker {
   z-index: 0;
   border: 2px solid var(--accent);
@@ -621,9 +622,25 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .dream-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- running news ---------- */
-.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.news-list li { display: grid; gap: 2px; align-content: start; }
-.news-list a { color: var(--text); text-decoration: none; line-height: 1.35; }
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.news-list li { display: grid; gap: 12px; align-items: start; }
+.news-list li:has(> .news-photo) { grid-template-columns: clamp(62px, 26%, 112px) minmax(0, 1fr); }
+.news-words { display: grid; gap: 3px; min-width: 0; }
+.news-photo { margin: 0; aspect-ratio: 4 / 3; border-radius: min(10px, var(--radius)); overflow: hidden; isolation: isolate; background: var(--surface-2); }
+.news-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* One column wide: the photo goes above the headline, or stays a small one when there is no height. */
+@media (min-width: 961px) {
+  .card[data-w="1"]:not([data-h="1"]) .news-list li:has(> .news-photo) { grid-template-columns: 1fr; gap: 7px; }
+  .card[data-w="1"]:not([data-h="1"]) .news-photo { aspect-ratio: 5 / 2; }
+  .card[data-w="1"][data-h="1"] .news-list li:has(> .news-photo) { grid-template-columns: 54px minmax(0, 1fr); gap: 10px; }
+  .card[data-w="1"][data-h="1"] .news-list a { font-size: .88rem; line-height: 1.3; }
+}
+/* Tinted photos: the photo's light and dark in the theme's color. */
+:root[data-photos="accent"] .news-photo { background: var(--accent); }
+:root[data-photos="second"] .news-photo { background: var(--orange); }
+:root[data-photos="both"] .news-photo { background: linear-gradient(135deg, var(--accent), var(--orange)); }
+:root:not([data-photos="none"]) .news-photo img { mix-blend-mode: luminosity; }
+.news-list a { color: var(--text); text-decoration: none; line-height: 1.35; font-weight: 600; }
 .news-list a:hover { text-decoration: underline; }
 .news-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .news-meta { font-size: .78rem; color: var(--muted); }
@@ -1033,8 +1050,8 @@ a.fact-source:hover { text-decoration: underline; }
 .goal-when { font-size: clamp(.95rem, 2.4cqi, 1.3rem); }
 @container (min-width: 520px) { .goal-bar { height: 8px; } }
 
-/* News: summaries once a card is at least 2×2; the size also has to leave room for them. */
-.card[data-h]:not([data-h="1"]):not([data-w="1"]) .news-summary {
+/* News: summaries only on cards at least 2 wide and 3 tall, so smaller ones stay easy to scan. */
+.card[data-h]:not([data-h="1"], [data-h="2"]):not([data-w="1"]) .news-summary {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 
@@ -1174,11 +1191,11 @@ a.fact-source:hover { text-decoration: underline; }
    The message is the whole widget: the title floats above it and the text sits in the
    exact middle of the card (note.js picks the size). */
 .daily { margin: 0; text-align: center; }
-.daily-text { margin: 0; font-size: 1.5rem; font-weight: 500; line-height: 1.28; text-wrap: balance; }
+.daily-text { margin: 0; font-size: calc(1.2rem * var(--message-size, 1)); font-weight: 500; line-height: 1.28; text-wrap: balance; }
 .daily-by { margin: .5em 0 0; color: var(--muted); font-size: .85rem; }
 .card-body:has(> .daily) { display: flex; flex-direction: column; justify-content: safe center; }
 .card:has(.daily) > .card-head { position: absolute; inset: 0 0 auto; z-index: 2; }
-.card:has(.daily) > .card-body { padding-block: 38px; }
+.card:has(.daily) > .card-body { padding-block: max(38px, calc(var(--pad-y) + 22px)); }
 
 /* ---------- hidden titles ----------
    The header is gone, so the body fills the card and its contents are centred. While
@@ -1190,7 +1207,7 @@ body.editing :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-t
 :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-title="board"]) .card-title { display: none; }
 :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-title="board"]) .card-tools { border-radius: 10px; background: color-mix(in srgb, var(--text) 9%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-title="board"]) > .card-body {
-  display: flex; flex-direction: column; justify-content: safe center; padding-block: var(--pad);
+  display: flex; flex-direction: column; justify-content: safe center; padding-block: var(--pad-y);
 }
 :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-title="board"]) > .card-body > * { flex-shrink: 0; }
 :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-title="board"]) :is(.card-open, .wx-main) { justify-content: safe center; align-content: safe center; }
@@ -1292,8 +1309,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
   .btn, .field input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), .field textarea, .field select, .tune select,
   .todo-form input, .goal-due input, .goal-add input, .goal-edit-row input[type="text"], .fact-form input, .wx-search input,
   .journal-area, .dream-title-input, .note-area:hover, .note-area:focus,
-  .size-box, .size-cell, .switch-row, .group, .segmented label, .theme-card, .fx-tile, .picker-list button, .picker-icon,
-  .dream-chip, .dream-tag, .brush, .wx-results button, .wx-warning, .wx-alert, .guide, .drop-marker, .log-check input,
+  .size-box, .size-cell, .switch-row, .group, .segmented label, .theme-card, .fx-tile, .role, .picker-list button, .picker-icon,
+  .dream-chip, .dream-tag, .brush, .wx-results button, .wx-warning, .wx-alert, .drop-marker, .topic, .log-check input,
   .icon-btn:hover, .mini-reset:hover
 ) {
   background-color: var(--lg-tint);
@@ -1433,3 +1450,38 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 .fx-sample .fx { font-size: 1.9rem; }
 .field-color { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
 .fx-editor .field textarea { min-height: 64px; height: 64px; }
+
+/* ---------- picking news topics (add popup and the widget's settings) ---------- */
+.topics { display: grid; gap: 14px; grid-column: 1 / -1; }
+.topics fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.topics legend { padding: 0; margin-bottom: 8px; font-size: .85rem; color: var(--muted); }
+.topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.topic.field-check {
+  position: relative; justify-content: center; text-align: center; min-height: 44px; padding: 8px 10px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 12px; background-color: var(--surface-2);
+}
+.topic.field-check > span { font-size: .92rem; color: var(--text); }
+.topic.field-check input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; }
+.topic.field-check:hover { border-color: var(--accent); }
+:root .topic.field-check:has(input:checked) { border-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.topic.field-check:has(input:checked) > span { font-weight: 600; }
+.topic.field-check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.setup-msg { margin: 0; min-height: 1.4em; color: var(--danger); font-size: .88rem; }
+
+/* ---------- text styles (board settings) ---------- */
+.roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.role { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background-color: var(--surface-2); font-size: .86rem; cursor: pointer; }
+:root .role[aria-pressed="true"] { border-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.role[data-styled]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.ts-preview {
+  display: grid; place-items: center; min-height: 92px; padding: 14px 18px; border-radius: 12px; overflow: hidden; text-align: center;
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 80%, var(--accent) 4%);
+}
+.ts-sample { font-size: 1.15rem; line-height: 1.3; }
+.ts-sample[data-role="titles"] { font: 600 .9rem/1.4 var(--font-title); color: var(--muted); text-transform: var(--title-case); letter-spacing: var(--title-spacing); }
+.ts-sample[data-role="headings"] { font-weight: 600; }
+.ts-sample[data-role="numbers"] { font: var(--num-weight) 2.6rem/1.1 var(--font-title); }
+.ts-sample[data-role="message"] { font: 500 calc(1.3rem * var(--message-size, 1))/1.28 var(--font-title); }
+.ts-sample[data-role="small"] { font-size: .85rem; color: var(--muted); }
+.ts-sample[data-role="highlight"] { font-size: .85rem; font-weight: 600; color: var(--orange); }
+.group .group { background-color: transparent; }

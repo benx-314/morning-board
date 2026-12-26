@@ -9,7 +9,7 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
   `public/`. Dark theme by default; must work on phones with no horizontal scroll.
   - No header: the page is only the widget grid. **Press and hold anywhere** (not on a
     control) for ~0.9 s: a light ring fills clockwise from 12 o'clock, then edit mode
-    opens. Edit mode shows snap cells, per-card settings (sliders icon) and remove, and
+    opens. Edit mode shows per-card settings (sliders icon) and remove, and
     a bottom bar with "+ Add widget", "Settings" (board settings) and "Done" (Esc or
     another hold also exits).
   - Layout: 4-column grid; each widget stores a cell `x, y` and a size `w × h` in cells
@@ -18,7 +18,8 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
     the pointer moves the bottom-right corner (outline preview) and a click / tap sets
     it. Widgets start from a preset (`defaultSize`: small 1×1, medium 2×1, large 2×2);
     old saves with a named `size` are converted. Widgets can be placed anywhere: gaps
-    and empty rows are kept (edit-mode cells fill the screen plus two spare rows).
+    and empty rows are kept (cells fill the screen plus two spare rows, and only show while a widget is being moved; no
+    outlines around widgets in edit mode).
     Dropping onto occupied cells moves the others to the nearest free cell.
     **Every widget must work at every size (1×1 to 4×4) and on phones.** Card bodies
     are CSS containers (`container-type: size` from 601 px up, `inline-size` on
@@ -43,8 +44,13 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
     colours, has a `tone` and keeps that list day and night: only the page colour (`--page`)
     follows the day. When the two differ (`data-crossed`) widgets get solid enough to read,
     and widgets without a background use `--page-text`. `--bg` is the list's own page colour.
-    New CSS must use the variables (`--accent`, `--font-title`, `--pad`,
+    New CSS must use the variables (`--accent`, `--font-title`, `--pad-x`,
     `--row`, `--scale`…), not fixed colours or sizes.
+  - **Text styles:** `text: { <role>: {…} }` in the look, roles in `look.ROLES` (titles, headings,
+    numbers, message, body, small, highlight; each a list of selectors). `textRule` turns one into
+    CSS (one generated `<style>`), so widgets need no code; add new text classes to a role. Same
+    settings and quick styles as text.js (`STYLE`, `QUICK`, `GROUPS`). `photos` tints news photos
+    (`data-photos`). Inner spacing is `padX` / `padY` (`--pad-x`, `--pad-y`; old `pad` is converted).
   - `public/js/customize.js` builds Board settings: a drawer on the right (full popup on
     phones): "Preset themes" (always open at first), "Customized themes" (saved ones), then all
     controls, applied live; the footer's "Save theme" opens the naming popup. Say "widgets",
@@ -120,7 +126,7 @@ in the last quarter → red when overdue; 1×1 shows the countdown large with "N
 done", bigger cards also list the goals; clicking opens a popup to set the deadline
 and add, edit, complete or delete goals; old saves with per-goal dates are converted
 on read),
-text (`text.js`: decorative words that size themselves to the widget; fill, outline, shadow,
+"Personal message" (type `text`, `text.js`: decorative words that size themselves to the widget; fill, outline, shadow,
 glow, color split, screen lines and movement are layers that combine; "quick styles" are
 presets of those settings; starts with no title and no background via `defaultLook`),
 running science (one hand-checked running science fact per day with its source, from
@@ -136,6 +142,11 @@ personal, non-commercial use only); fact of the day (`api/fact.js`: "Did you kno
 from Wikipedia in `lib/factbank.js`, picked by day + an optional loose category typed on the
 card or in settings; unusual subjects fall back to a live Wikipedia search. Refresh the bank
 about yearly with `python3 dev/build_facts.py`; text is CC BY-SA, so keep the article link).
+News: adding it first asks for topics (the widget's `setup`, shown by `openSetup` in app.js), with
+a list of sports when Sports is on; `editor` shows the same tiles in settings. Topic and sport ids
+must match `TOPICS` / `SPORTS` in `api/news.js`. Photos come from the feeds, or the article's
+og:image (`lib/photos.js`, which also asks for small versions); the browser loads them from the news
+sites. "As many as fit" (default) never shows a cut-off headline.
 Not built yet: AI headlines (Claude + web search), agenda (private ICS URL), morning brief /
 day debrief (Claude, from a summary of the other widgets).
 

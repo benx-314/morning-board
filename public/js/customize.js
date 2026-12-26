@@ -2,6 +2,7 @@
 // and saved straight away through window.MorningLook (look.js), so the board behind the
 // drawer shows each change as it is made.
 import { h } from './dom.js';
+import { QUICK, GROUPS as TEXT_GROUPS, STYLE, drawText } from './widgets/text.js';
 
 const look = window.MorningLook;
 const pct = (v) => `${v}%`;
@@ -16,19 +17,24 @@ const GROUPS = [
     { key: 'size', label: 'Text size', min: 80, max: 140, step: 1, show: pct },
     { key: 'weight', label: 'Big number weight', min: 300, max: 700, step: 100, show: String },
   ]],
+  ['Text styles', 'text'],
   ['Colors', 'colors'],
   ['Widgets', [
     { key: 'radius', label: 'Corner roundness', min: 0, max: 40, step: 1, show: px },
     { key: 'opacity', label: 'Widget opacity', min: 0, max: 100, step: 1, show: pct },
     { key: 'blur', label: 'Blur behind widgets', min: 0, max: 40, step: 1, show: px },
     { key: 'border', label: 'Border', min: 0, max: 4, step: 0.5, show: px },
-    { key: 'pad', label: 'Inner spacing', min: 8, max: 28, step: 1, show: px },
+    { key: 'padX', label: 'Horizontal inner spacing', min: 0, max: 48, step: 1, show: px },
+    { key: 'padY', label: 'Vertical inner spacing', min: 0, max: 48, step: 1, show: px },
   ]],
   ['Widget titles', [
     { key: 'titles', label: 'Show titles', toggle: true },
     { key: 'caps', label: 'Letter case', options: () => [['upper', 'UPPERCASE'], ['normal', 'As written'], ['lower', 'lowercase']] },
     { key: 'titleAlign', label: 'Alignment', options: () => [['left', 'Left'], ['center', 'Center']] },
     { key: 'spacing', label: 'Letter spacing', min: 0, max: 30, step: 1, show: pct },
+  ]],
+  ['Photos', [
+    { key: 'photos', label: 'Photo colors', options: () => [['none', 'Original'], ['accent', 'Tint with accent'], ['second', 'Tint with highlight'], ['both', 'Tint with both']] },
   ]],
   ['Layout', [
     { key: 'gap', label: 'Space between widgets', min: 0, max: 40, step: 1, show: px },
@@ -84,6 +90,76 @@ function colorControls() {
       input.addEventListener('input', () => { look.setColor(key, input.value); reset.disabled = false; });
       return h('div', { class: 'color-pick' }, h('label', {}, input, h('span', {}, name(key))), reset);
     })),
+  ];
+}
+
+// ---------- text styles ----------
+// The Personal message widget's effects, for each kind of text on the board (look.ROLES).
+let role = 'titles';
+let openText = new Set(['Letters']);
+const NATURAL = { weight: 500, leading: 135, size: 100 }; // where the slider rests until it's used
+
+function textControl(f, style) {
+  const set = Object.hasOwn(style, f.key);
+  const value = set ? style[f.key] : NATURAL[f.key] ?? STYLE[f.key];
+  const put = (v) => {
+    const next = { ...(look.current().text[role] || {}), [f.key]: v };
+    if (f.key === 'color') next.themeColor = false; // picking a color means wanting it
+    look.setText(role, next);
+    reset.disabled = false;
+  };
+  const reset = resetButton(set, f.label, () => {
+    const next = { ...(look.current().text[role] || {}) };
+    delete next[f.key];
+    look.setText(role, next);
+    draw();
+  });
+  let input, out = '';
+  if (f.type === 'checkbox') {
+    input = h('input', { type: 'checkbox', class: 'switch', role: 'switch', checked: !!value, 'aria-label': f.label, onchange: () => { put(input.checked); draw(); } });
+  } else if (f.type === 'color') {
+    input = h('input', { type: 'color', value, 'aria-label': f.label });
+    input.addEventListener('input', () => put(input.value));
+    input.addEventListener('change', draw);
+  } else if (f.type === 'select') {
+    const options = typeof f.options === 'function' ? f.options() : f.options;
+    input = h('select', { 'aria-label': f.label, onchange: () => { put(input.value); draw(); } }, ...options.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
+  } else {
+    const unit = f.unit ?? '';
+    out = h('output', {}, set || !(f.key in NATURAL) || f.key === 'size' ? `${value}${unit}` : 'Auto');
+    input = h('input', { type: 'range', min: String(f.min), max: String(f.max), step: String(f.step), 'aria-label': f.label });
+    input.value = value;
+    input.addEventListener('input', () => { out.textContent = `${input.value}${unit}`; put(Number(input.value)); });
+  }
+  return h('div', { class: `tune${f.type === 'checkbox' || f.type === 'color' ? ' tune-toggle' : ''}` }, h('span', { class: 'tune-label' }, f.label, out), input, reset);
+}
+
+const SIZE = { key: 'size', label: 'Size', type: 'range', min: 60, max: 180, step: 5, unit: '%' };
+const PLACING = new Set(['size', 'align', 'valign', 'tilt']); // about the widget, not the letters
+
+function textControls() {
+  const all = look.current().text;
+  const style = all[role] || {};
+  const [label, sample] = look.ROLES[role];
+  return [
+    h('p', { class: 'muted tune-note' }, 'Pick a kind of text, then style it. It changes everywhere on the board.'),
+    h('div', { class: 'roles', role: 'group', 'aria-label': 'Kind of text' }, ...Object.entries(look.ROLES).map(([id, [name]]) =>
+      h('button', { type: 'button', class: 'role', 'aria-pressed': String(id === role), 'data-styled': all[id] ? '' : null, onclick: () => { role = id; draw(); } }, name))),
+    h('div', { class: 'ts-preview', 'aria-hidden': 'true' }, h('div', {}, h('span', { class: 'ts-sample', dataset: { role }, style: 'display:block' }, sample))),
+    h('div', { class: 'fx-tiles', role: 'group', 'aria-label': `Quick styles for ${label}` }, ...Object.entries(QUICK).map(([name, quick]) =>
+      h('button', { type: 'button', class: 'fx-tile', onclick: () => {
+        const { tilt, ...kept } = quick;
+        look.setText(role, kept);
+        draw();
+      } }, h('span', { class: 'fx-sample', 'aria-hidden': 'true' }, drawText({ ...quick, text: 'Aa', tilt: 0, motion: 'none' })), h('span', {}, name)))),
+    ...TEXT_GROUPS.map(([name, list]) => {
+      const fields = list.filter((f) => !PLACING.has(f.key));
+      const box = h('details', { class: 'group', open: openText.has(name) }, h('summary', {}, name),
+        h('div', { class: 'group-body' }, ...(name === 'Letters' ? [SIZE, ...fields] : fields).map((f) => textControl(f, style))));
+      box.addEventListener('toggle', () => (box.open ? openText.add(name) : openText.delete(name)));
+      return box;
+    }),
+    h('div', { class: 'tune-foot' }, h('span', {}), h('button', { type: 'button', class: 'btn btn-small', disabled: !all[role], onclick: () => { look.setText(role, {}); draw(); } }, `Reset ${label.toLowerCase()}`)),
   ];
 }
 
@@ -188,7 +264,7 @@ function draw() {
     group(MINE, ...savedThemes(now.id)),
     segmented('Light or dark', 'look-mode', [['auto', 'Follow the sun'], ['light', 'Light'], ['dark', 'Dark']], now.mode, (v) => { look.set('mode', v); draw(); }),
     segmented('Glass', 'look-glass', [['', 'Theme’s own'], ['frosted', 'Frosted'], ['liquid', 'Liquid'], ['solid', 'Solid']], look.glass(), (v) => { look.setGlass(v); draw(); }),
-    ...GROUPS.map(([name, items]) => group(name, ...(items === 'colors' ? colorControls() : items.map(control)))),
+    ...GROUPS.map(([name, items]) => group(name, ...(items === 'colors' ? colorControls() : items === 'text' ? textControls() : items.map(control)))),
     h('div', { class: 'tune-foot' },
       h('span', { class: 'muted' }, 'Changes are kept separately for each theme.'),
       h('button', { type: 'button', class: 'btn btn-small', onclick: () => { look.reset(); draw(); } }, `Reset ${look.theme(now.id).name}`)));

@@ -1,6 +1,9 @@
 import { h } from '../dom.js';
 
-// The message is as large as its card allows (phones: a fixed size, cards grow there).
+// The message grows with its card, but stays well below the largest size that would fit, so it
+// has air around it. The text size settings scale it from there, up to what fits.
+// (Phones: a fixed size, cards grow there.)
+const CALM = 0.62;
 function fitText(body, box, p) {
   const phone = window.matchMedia('(max-width: 600px)');
   const longest = Math.max(1, ...p.textContent.split(/\s+/).map((w) => w.length));
@@ -17,7 +20,9 @@ function fitText(body, box, p) {
       p.style.fontSize = `${mid}px`;
       if (box.offsetHeight <= high) lo = mid; else hi = mid;
     }
-    p.style.fontSize = `${lo}px`;
+    const read = (el, name) => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 1;
+    const scale = read(p, '--scale') * read(p, '--zoom') * read(p, '--message-size');
+    p.style.fontSize = `${Math.min(lo, Math.max(13, Math.min(34, lo * CALM)) * scale)}px`;
   };
   const watch = new ResizeObserver(fit);
   watch.observe(body);

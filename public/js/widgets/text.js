@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 // Decorative text. Every effect is a layer or a CSS variable, so they can be combined:
 //   back  (shadow and glow)  <  b, a (color split)  <  line (outline)  <  main (the fill)
 // All sizes are in em, so an effect keeps its proportions at every text size.
-const STYLE = {
+export const STYLE = {
   font: '', weight: 700, caps: 'normal', italic: false, tracking: 0, leading: 105, tilt: 0,
   fill: 'solid', themeColor: true, color: '#ffffff', color2: '#ff5d8f', angle: 90,
   outline: 0, outlineColor: '#000000',
@@ -15,7 +15,7 @@ const STYLE = {
 const DEFAULTS = { text: 'Your text here', size: 100, align: 'center', valign: 'middle', ...STYLE };
 
 // Quick styles: what differs from STYLE.
-const QUICK = {
+export const QUICK = {
   Plain: {},
   Glitch: { font: 'pixel', caps: 'upper', themeColor: false, color: '#ffffff', split: 45, scan: true, tracking: 4 },
   Neon: { font: 'quicksand', weight: 600, themeColor: false, color: '#fff0fb', glow: 75, glowColor: '#ff2fd0' },
@@ -47,7 +47,7 @@ function hollowFilter(color) {
 }
 
 // Builds the styled text. Its padding (in em) is the room the effects need.
-function drawText(given) {
+export function drawText(given) {
   const s = { ...DEFAULTS, ...given };
   const { FONTS, stack, loadFonts } = window.MorningLook;
   const text = String(s.text || '').trim() || 'Your text here';
@@ -161,7 +161,7 @@ const range = (key, label, min, max, step, unit = '%') => ({ key, label, type: '
 const color = (key, label) => ({ key, label, type: 'color' });
 const select = (key, label, options) => ({ key, label, type: 'select', options });
 
-const GROUPS = [
+export const GROUPS = [
   ['Letters', [
     select('font', 'Font', fonts), range('size', 'Size', 10, 100, 5), range('weight', 'Thickness', 300, 700, 100, ''),
     select('caps', 'Letter case', [['normal', 'As written'], ['upper', 'UPPERCASE'], ['lower', 'lowercase']]),
@@ -192,8 +192,8 @@ const GROUPS = [
 
 export default {
   type: 'text',
-  title: 'Text',
-  description: 'Your own words with shadows, glow, cut-out letters, color split and more.',
+  title: 'Personal message',
+  description: 'Your own words, big, with shadows, glow, cut-out letters and more.',
   defaultSize: 'medium',
   defaults: DEFAULTS,
   defaultLook: { title: 'hide', bare: true },

@@ -57,9 +57,10 @@
 html, body { margin: 0; }
 html { font-size: calc(100% * var(--scale)); }
 
+/* --page is what the widgets sit on; --bg belongs to the colours in use (see look.js). */
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--page, var(--bg));
+  color: var(--page-text, var(--text));
   font: .9375rem/1.5 var(--font);
   min-height: 100vh;
   overflow-x: hidden;
@@ -104,8 +105,8 @@ body {
 .dust, .dust-glow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--dust); mix-blend-mode: screen; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 :root[data-motion="off"] .haze-blob { animation: none; }
-:root[data-theme="light"] .dust,
-:root[data-theme="light"] .dust-glow { mix-blend-mode: multiply; }
+:root[data-page="light"] .dust,
+:root[data-page="light"] .dust-glow { mix-blend-mode: multiply; }
 
 @media (prefers-reduced-motion: reduce) {
   .haze-blob { animation: none; }
@@ -268,6 +269,7 @@ body.editing .card:focus-visible { outline: 2px solid var(--accent); }
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
+  color: var(--text);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
   box-shadow: var(--shadow);
@@ -304,8 +306,8 @@ body.editing .toast { bottom: 84px; }
   transform-origin: 40px 40px;
   filter: drop-shadow(0 0 6px rgba(255, 255, 255, .9));
 }
-:root[data-theme="light"] .ring-track { fill: rgba(255, 255, 255, .55); stroke: rgba(20, 30, 50, .14); }
-:root[data-theme="light"] .ring-fill { filter: drop-shadow(0 0 1.5px rgba(20, 30, 50, .55)) drop-shadow(0 0 6px #fff); }
+:root[data-page="light"] .ring-track { fill: rgba(255, 255, 255, .55); stroke: rgba(20, 30, 50, .14); }
+:root[data-page="light"] .ring-fill { filter: drop-shadow(0 0 1.5px rgba(20, 30, 50, .55)) drop-shadow(0 0 6px #fff); }
 .hold-ring.filling .ring-fill { stroke-dashoffset: 0; transition: stroke-dashoffset 800ms linear; }
 .hold-ring.done { animation: ring-pop 260ms ease-out forwards; }
 @keyframes ring-pop { to { transform: translate(-50%, -50%) scale(1.35); opacity: 0; } }
@@ -327,12 +329,13 @@ body.editing .toast { bottom: 84px; }
   max-height: calc(100vh - 48px);
   max-height: calc(100dvh - 48px);
 }
-/* The frame stays put and only .dialog-scroll moves, so the glass rim never scrolls. */
-.dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+/* The frame stays put and only .dialog-scroll moves, so the glass rim never scrolls.
+   `clip`, because focus can still scroll a `hidden` box, and then nothing scrolls it back. */
+.dialog[open] { display: flex; flex-direction: column; overflow: hidden; overflow: clip; }
 .dialog::backdrop { background: rgba(5, 7, 10, .4); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 :root[data-theme="light"] .dialog::backdrop { background: rgba(255, 255, 255, .25); }
 .dialog-inner { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-.dialog-scroll { min-height: 0; overflow: auto; padding: 4px 24px 24px; scrollbar-width: thin; }
+.dialog-scroll { position: relative; min-height: 0; overflow: auto; padding: 4px 24px 24px; scrollbar-width: thin; }
 @media (max-width: 600px) { .dialog-scroll { padding-inline: 16px; } }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 8px 24px; }
 @media (max-width: 600px) { .dialog-head { padding-left: 16px; } }
@@ -386,6 +389,7 @@ body.editing .toast { bottom: 84px; }
 fieldset.field { border: 0; padding: 0; margin: 0; }
 .segmented { display: flex; gap: 6px; flex-wrap: wrap; }
 .segmented label {
+  position: relative; /* holds the invisible radio button */
   border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer;
 }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
@@ -398,6 +402,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
   left: 50%; bottom: 20px;
   transform: translateX(-50%);
   background: var(--menu);
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 14px;
@@ -720,11 +725,12 @@ a.fact-source:hover { text-decoration: underline; }
   padding: 18%;
   line-height: 1.1;
 }
-/* Shrinks with more characters ("5/7" vs "12/15") so it always fits inside the ring:
-   about 62% of the ring's width is free inside the line, and a digit is ~0.6em wide. */
-.ring-count { font-size: min(6rem, calc(100cqi * min(1, var(--face)) / max(var(--chars, 3), 3))); white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.ring-sub { font-size: clamp(.7rem, 6cqi, 1.3rem); color: var(--muted); margin-top: 2px; }
-.all-done .ring-sub { color: var(--ok); font-weight: 600; }
+/* Fills the ring, shrinking with more characters ("5/7" vs "12/15"): the inside is about
+   78% of the ring's width, and a digit is ~0.6em wide. */
+.ring-centre:has(.ring-count) { padding: 0; }
+.ring-count { font-size: calc(116cqi * min(1, var(--face)) / max(var(--chars, 3), 3)); line-height: 1; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ring-sub { font-size: clamp(.7rem, 6cqi, 1.3rem); color: var(--muted); }
+.all-done .ring-count { color: var(--ok); }
 .all-done .ring-progress { filter: drop-shadow(0 0 6px var(--ok)); }
 .card:has(.all-done) {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent), 0 0 32px color-mix(in srgb, var(--ok) 20%, transparent), var(--shadow);
@@ -941,7 +947,7 @@ a.fact-source:hover { text-decoration: underline; }
   position: fixed;
   background:
     linear-gradient(155deg, var(--lg-sheen) 0%, transparent 40%),
-    color-mix(in srgb, var(--bg) 55%, transparent);
+    color-mix(in srgb, var(--bg) var(--dialog-tint, 55%), transparent);
   -webkit-backdrop-filter: var(--lg-blur);
   backdrop-filter: var(--lg-blur);
   border-color: transparent;
@@ -1196,6 +1202,16 @@ body.editing :is(.card[data-title="hide"], :root[data-titles="off"] .card[data-t
 .card[data-align="center"] .card-open:not(.check-open) { align-items: center; }
 .card[data-bare]:not(.dragging) { background: none !important; border-color: transparent; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .card[data-bare]::before { display: none; }
+/* With no background, a widget's text sits on the page, which may be the other time of day. */
+:root[data-crossed] .card[data-bare]:not(.dragging) {
+  --text: var(--page-text); --muted: var(--page-muted);
+  --border: color-mix(in srgb, var(--page-text) 14%, transparent);
+  --surface-2: color-mix(in srgb, var(--page-text) 10%, transparent);
+  --field: color-mix(in srgb, var(--page-text) 8%, transparent);
+  --lg-tint: color-mix(in srgb, var(--page-text) 8%, transparent);
+}
+
+:root[data-crossed][data-look] .card[data-bare]:not(.dragging) .card-title { color: var(--page-muted); }
 
 /* ---------- customizing (board settings, widget look) ----------
    Board settings is a drawer on the right, with a clear backdrop, so the board shows

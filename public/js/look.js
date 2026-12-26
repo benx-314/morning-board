@@ -9,6 +9,11 @@
 //   custom: { space: { font, radius, …, colors: { dark: { accent }, light: {} } } }
 // }
 // Changes are kept per theme, so switching themes never loses them.
+//
+// Day and night: data-page on <html> is the time of day (theme.js), data-theme is which of
+// the theme's two colour lists is in use. For an untouched preset they are the same. A
+// saved theme, or a preset with changed colours, has a `tone` ('dark' | 'light'): that list
+// is used day and night, and only the page colour follows data-page.
 (function () {
   var root = document.documentElement;
   var KEY = 'morningboard:prefs';
@@ -112,6 +117,7 @@
       t = p.saved[id];
       if (/^my_\w+$/.test(id) && t && typeof t === 'object' && colorsOk(t.dark) && colorsOk(t.light)) {
         if (!has(THEMES, t.base)) t.base = 'classic';
+        if (!isMode(t.tone)) t.tone = madeIn(t);
         ok[id] = t;
       }
     }
@@ -122,8 +128,20 @@
       c = p.custom[id];
       // "Board width" became a side margin.
       if (c && isFinite(c.width)) { c.marginX = c.width >= 2400 ? 0 : Math.max(0, Math.min(400, Math.round((window.innerWidth - c.width) / 2))); delete c.width; }
+      if (c && c.colors && !isMode(c.tone)) {
+        var d = ownCount(c, 'dark'), l = ownCount(c, 'light');
+        if (d || l) c.tone = l > d ? 'light' : 'dark';
+      }
     }
     return p;
+  }
+  function isMode(m) { return m === 'dark' || m === 'light'; }
+  function ownCount(c, mode) { return Object.keys((c.colors || {})[mode] || {}).filter(function (k) { return k !== 'bg'; }).length; }
+  // Older saved themes didn't note which list was on screen: it's the one that was changed.
+  function madeIn(t) {
+    var changes = function (m) { return t[m].filter(function (x, i) { return x.toLowerCase() !== THEMES[t.base][m][i].toLowerCase(); }).length; };
+    var d = changes('dark'), l = changes('light');
+    return l !== d ? (l > d ? 'light' : 'dark') : isMode(t.mode) ? t.mode : 'dark';
   }
   var prefs = load();
   function theme(id) { return has(prefs.saved, id) ? prefs.saved[id] : THEMES[id]; }
@@ -141,19 +159,43 @@
     out.id = prefs.theme;
     return out;
   }
-  function colors(mode) {
+  function page() { return root.dataset.page === 'light' ? 'light' : 'dark'; }
+  // The list the colours come from: fixed once they are the visitor's own.
+  function tone() { return (isSaved() ? prefs.saved[prefs.theme].tone : mine().tone) || page(); }
+  // What sits straight on the page: its colour, and text that reads on it.
+  function pageColors() {
+    var c = listed(page());
+    return { bg: c.bg, text: contrast(c.text, c.bg) >= 4.5 ? c.text : ink(c.bg) };
+  }
+  function colors() { return listed(tone()); }
+  function listed(mode) {
     var out = {}, own = (mine().colors || {})[mode] || {};
     COLORS.forEach(function (k, i) { out[k] = own[k] || theme(prefs.theme)[mode][i]; });
     return out;
   }
 
-  // Black or white, whichever reads better on the colour.
-  function ink(hex) {
-    var v = [1, 3, 5].map(function (i) {
-      var x = parseInt(hex.slice(i, i + 2), 16) / 255;
+  function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }); }
+  function light(hex) {
+    var v = rgb(hex).map(function (n) {
+      var x = n / 255;
       return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
     });
-    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] > 0.18 ? '#04060a' : '#ffffff';
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  function contrast(a, b) { var x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  // a over b, a being pct% opaque
+  function blend(a, pct, b) {
+    var y = rgb(b);
+    return '#' + rgb(a).map(function (v, i) { return Math.round(v * pct / 100 + y[i] * (1 - pct / 100)).toString(16).padStart(2, '0'); }).join('');
+  }
+  // Black or white, whichever reads better on the colour.
+  function ink(hex) { return light(hex) > 0.18 ? '#04060a' : '#ffffff'; }
+  // Night colours on a day page (or the reverse): see-through widgets would turn grey, so
+  // they become just solid enough for the quieter text to stay readable.
+  function solidity(c, pageBg, from) {
+    var quiet = blend(c.text, 68, c.bg), goal = Math.min(4.5, contrast(quiet, c.card) * 0.85);
+    for (var o = from; o < 100; o += 2) if (contrast(quiet, blend(c.card, o, pageBg)) >= goal) return o;
+    return 100;
   }
   var mix = function (a, pct, b) { return 'color-mix(in srgb, ' + a + ' ' + pct + '%, ' + b + ')'; };
 
@@ -174,8 +216,10 @@
   }
 
   function apply() {
-    var mode = root.dataset.theme === 'light' ? 'light' : 'dark';
-    var s = current(), c = colors(mode), dark = mode === 'dark', own = mine();
+    var mode = tone(), under = pageColors(), crossed = mode !== page();
+    root.dataset.theme = mode;
+    root.toggleAttribute('data-crossed', crossed);
+    var s = current(), c = listed(mode), dark = mode === 'dark', own = mine();
     var ownColors = (own.colors || {})[mode] || {};
     root.dataset.look = isSaved() ? prefs.saved[s.id].base : s.id; // the CSS touches of the theme it came from
     root.dataset.glass = s.glass;
@@ -184,15 +228,17 @@
     // Liquid glass looks best rounder; sharp-cornered themes and own choices are kept.
     var radius = s.glass === 'liquid' && !has(own, 'radius') && s.radius >= 12 ? Math.max(24, s.radius) : s.radius;
     var glassTint = has(own, 'opacity') || ownColors.card;
+    var opacity = crossed ? solidity(c, under.bg, s.opacity) : s.opacity;
     var vars = {
+      '--page': under.bg, '--page-text': under.text, '--page-muted': mix(under.text, 68, under.bg), '--dialog-tint': crossed ? '88%' : '',
       '--bg': c.bg, '--text': c.text, '--muted': mix(c.text, 68, c.bg), '--accent': c.accent, '--accent-ink': ink(c.accent),
       '--orange': c.second, '--blue': c.accent, '--ok': c.ok, '--haze-a': c.hazeA, '--haze-b': c.hazeB,
-      '--surface': mix(c.card, s.glass === 'solid' ? Math.max(s.opacity, 90) : s.opacity, 'transparent'),
+      '--surface': mix(c.card, s.glass === 'solid' ? Math.max(opacity, 90) : opacity, 'transparent'),
       '--surface-2': mix(mix(c.card, dark ? 88 : 97, c.text), 70, 'transparent'),
       '--menu': mix(c.card, 97, 'transparent'),
       '--field': dark ? mix(c.bg, 40, 'transparent') : mix(c.card, 75, 'transparent'),
       '--border': mix(c.text, 12, 'transparent'),
-      '--lg-tint': glassTint ? mix(c.card, Math.round(s.opacity * 0.6), 'transparent') : '',
+      '--lg-tint': crossed ? mix(c.card, opacity, 'transparent') : glassTint ? mix(c.card, Math.round(s.opacity * 0.6), 'transparent') : '',
       '--font': stack(s.font), '--font-title': stack(s.title), '--num-weight': s.weight, '--face': FACE[s.title] || 1,
       '--scale': s.size / 100, '--radius': radius + 'px', '--gap': s.gap + 'px', '--pad': s.pad + 'px',
       '--row': Math.round(s.row * Math.max(1, s.size / 100)) + 'px', '--margin-x': s.marginX + 'px', '--margin-y': s.marginY + 'px',
@@ -203,7 +249,7 @@
     for (var k in vars) { if (vars[k] === '') root.style.removeProperty(k); else root.style.setProperty(k, vars[k]); }
     loadFonts([s.font, s.title]);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', c.bg);
+    if (meta) meta.setAttribute('content', under.bg);
     document.dispatchEvent(new CustomEvent('lookchange'));
   }
 
@@ -213,7 +259,8 @@
   function snapshot(name) {
     var s = current(), out = { name: name || '', base: isSaved() ? prefs.saved[prefs.theme].base : prefs.theme }, k;
     for (k in BASE) out[k] = s[k];
-    ['dark', 'light'].forEach(function (m) { var c = colors(m); out[m] = COLORS.map(function (k) { return c[k]; }); });
+    out.tone = tone(); // the colours on screen are the ones to keep
+    ['dark', 'light'].forEach(function (m) { var c = listed(m); out[m] = COLORS.map(function (k) { return c[k]; }); });
     return out;
   }
 
@@ -249,7 +296,7 @@
     },
     restore: function (p) { prefs = clean(p && typeof p === 'object' ? p : {}); changed(); },
     THEMES: THEMES, FONTS: FONTS, SCENES: SCENES, BASE: BASE, COLORS: COLORS,
-    current: current, colors: colors, apply: apply, stack: stack, face: function (id) { return FACE[id] || 1; }, loadFonts: loadFonts, ink: ink,
+    current: current, colors: colors, pageColors: pageColors, tone: tone, page: page, apply: apply, stack: stack, face: function (id) { return FACE[id] || 1; }, loadFonts: loadFonts, ink: ink,
     mode: function () { return current().mode; },
     glass: function () { return (isSaved() ? mine().glass : prefs.glass) || ''; },
     setTheme: function (id) { if (theme(id)) { prefs.theme = id; changed(); } },
@@ -264,15 +311,17 @@
       if (value === undefined) delete c[key]; else c[key] = value;
       changed();
     },
-    setColor: function (mode, key, value) {
-      var c = prefs.custom[prefs.theme] = mine();
+    // The page colour is per time of day; the others belong to the list in use.
+    setColor: function (key, value) {
+      var c = prefs.custom[prefs.theme] = mine(), mode = key === 'bg' ? page() : tone();
       c.colors = c.colors || {};
       c.colors[mode] = c.colors[mode] || {};
       if (value === undefined) delete c.colors[mode][key]; else c.colors[mode][key] = value;
+      if (ownCount(c, mode)) c.tone = mode; else if (key !== 'bg') delete c.tone;
       changed();
     },
     isOwn: function (key) { return has(mine(), key); },
-    isOwnColor: function (mode, key) { return !!((mine().colors || {})[mode] || {})[key]; },
+    isOwnColor: function (key) { return !!((mine().colors || {})[key === 'bg' ? page() : tone()] || {})[key]; },
     reset: function () { delete prefs.custom[prefs.theme]; if (!isSaved()) delete prefs.glass; changed(); },
   };
 })();

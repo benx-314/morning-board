@@ -217,8 +217,8 @@ function restart() {
   const look = window.MorningLook.current();
   scene = look.scene in SCENES ? look.scene : '';
   amount = look.sceneAmount / 100;
-  dark = document.documentElement.dataset.theme !== 'light';
-  col = window.MorningLook.colors(dark ? 'dark' : 'light');
+  dark = document.documentElement.dataset.page !== 'light';
+  col = { ...window.MorningLook.colors(), ...window.MorningLook.pageColors() };
   canvas.hidden = !scene || !amount;
   if (canvas.hidden) return;
   const dpr = SCENES[scene].soft ? 0.4 : Math.min(window.devicePixelRatio || 1, 2);
@@ -238,8 +238,8 @@ if (ctx && window.MorningLook) {
   let key = '';
   document.addEventListener('lookchange', () => {
     const { scene: s, sceneAmount, motion } = window.MorningLook.current();
-    const theme = document.documentElement.dataset.theme;
-    const next = JSON.stringify([s, sceneAmount, motion, theme, window.MorningLook.colors(theme)]);
+    const theme = document.documentElement.dataset.page;
+    const next = JSON.stringify([s, sceneAmount, motion, theme, window.MorningLook.colors(), window.MorningLook.pageColors()]);
     if (next !== key) { key = next; later(); } // other changes don't redraw it
   });
   const later = () => { clearTimeout(timer); timer = setTimeout(restart, 80); };

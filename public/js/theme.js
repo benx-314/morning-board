@@ -64,8 +64,8 @@
 
   function apply() {
     var theme = pick();
-    if (root.dataset.theme === theme) return;
-    root.dataset.theme = theme;
+    if (root.dataset.page === theme) return;
+    root.dataset.page = theme; // look.js decides the colours (data-theme) from it
     if (window.MorningLook) window.MorningLook.apply();
     document.dispatchEvent(new CustomEvent('themechange', { detail: theme }));
   }

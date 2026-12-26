@@ -869,7 +869,7 @@ function titleFields(widget) {
 function lookFields(widget) {
   const own = widget.look || {};
   const { FONTS, colors } = window.MorningLook;
-  const now = colors(document.documentElement.dataset.theme);
+  const now = colors();
   const size = own.size || 100;
   const out = h('output', {}, `${size}%`);
   const range = h('input', { type: 'range', name: 'l_size', min: '70', max: '160', step: '5', 'aria-label': 'Text size', oninput: () => { out.textContent = `${range.value}%`; } });

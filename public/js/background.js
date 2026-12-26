@@ -66,7 +66,7 @@ function start() {
   // [grain dim, grain bright, glow] per colour, made from the look's two glow colours.
   const look = window.MorningLook;
   function palette() {
-    const { hazeA, hazeB } = look.colors(theme);
+    const { hazeA, hazeB } = look.colors();
     const toward = theme === 'dark' ? 255 : 0, by = theme === 'dark' ? 0.6 : 0.2;
     const [dim, bright, glow] = theme === 'dark' ? [0.6, 0.95, 0.3] : [0.47, 0.82, 0.23];
     return [hazeA, hazeB].map((hex) => {
@@ -86,7 +86,7 @@ function start() {
   let last = performance.now();
   let frame = 0;
   let running = false;
-  let theme = document.documentElement.dataset.theme || 'dark';
+  let theme = document.documentElement.dataset.page || 'dark';
   let pal = palette();
 
   function resize() {
@@ -277,7 +277,7 @@ function start() {
   });
   let motionKey = '';
   document.addEventListener('lookchange', () => {
-    theme = document.documentElement.dataset.theme || 'dark';
+    theme = document.documentElement.dataset.page || 'dark';
     pal = palette();
     const { dust, motion } = look.current();
     const key = `${!!dust}${motion}`;

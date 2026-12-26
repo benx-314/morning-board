@@ -73,15 +73,16 @@ function control(c) {
 }
 
 function colorControls() {
-  const mode = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-  const now = look.colors(mode);
+  const time = look.page() === 'light' ? 'day' : 'night';
+  const now = { ...look.colors(), bg: look.pageColors().bg };
+  const name = (key) => (key === 'bg' ? `Page (${time})` : COLOR_NAMES[key]);
   return [
-    h('p', { class: 'muted tune-note' }, `These are the ${mode} colors. Switch Light / Dark above to change the others.`),
+    h('p', { class: 'muted tune-note' }, 'Colors you pick stay the same day and night. Only the page color changes, so it can be light by day and dark at night.'),
     h('div', { class: 'color-grid' }, ...look.COLORS.map((key) => {
-      const reset = resetButton(look.isOwnColor(mode, key), COLOR_NAMES[key], () => { look.setColor(mode, key, undefined); draw(); });
+      const reset = resetButton(look.isOwnColor(key), name(key), () => { look.setColor(key, undefined); draw(); });
       const input = h('input', { type: 'color', value: now[key] });
-      input.addEventListener('input', () => { look.setColor(mode, key, input.value); reset.disabled = false; });
-      return h('div', { class: 'color-pick' }, h('label', {}, input, h('span', {}, COLOR_NAMES[key])), reset);
+      input.addEventListener('input', () => { look.setColor(key, input.value); reset.disabled = false; });
+      return h('div', { class: 'color-pick' }, h('label', {}, input, h('span', {}, name(key))), reset);
     })),
   ];
 }
@@ -93,8 +94,10 @@ function segmented(label, name, options, value, onpick) {
 }
 
 function themeArt(el, t) {
-  const mode = !t.mode || t.mode === 'auto' ? document.documentElement.dataset.theme : t.mode;
-  const [bg, card, text, accent, second, , a, b] = t[mode] || t.dark;
+  const page = !t.mode || t.mode === 'auto' ? look.page() : t.mode;
+  const mode = t.tone || page; // saved themes keep their colours; only the page follows the day
+  const bg = t[page][0];
+  const [, card, text, accent, second, , a, b] = t[mode];
   const vars = { bg, card, text, accent, second, a, b, r: `${Math.min(14, (t.radius ?? 16) / 2)}px`, f: look.stack(t.title || 'system') };
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(`--t-${k}`, v);
   return el;

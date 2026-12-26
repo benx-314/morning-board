@@ -38,6 +38,11 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
     opened). "Save theme" stores the current look in `prefs.saved` (`my_…` ids, same shape as a
     theme plus `base`, the preset it came from; `data-look` is the base). Margins are
     `marginX` / `marginY`; the side margin gives way on narrow screens (`.grid` padding).
+    Day / night: `data-page` is the time of day, `data-theme` the colour list in use.
+    Untouched presets use their light list by day; a saved theme, or a preset with changed
+    colours, has a `tone` and keeps that list day and night: only the page colour (`--page`)
+    follows the day. When the two differ (`data-crossed`) widgets get solid enough to read,
+    and widgets without a background use `--page-text`. `--bg` is the list's own page colour.
     New CSS must use the variables (`--accent`, `--font-title`, `--pad`,
     `--row`, `--scale`…), not fixed colours or sizes.
   - `public/js/customize.js` builds Board settings: a drawer on the right (full popup on
@@ -51,9 +56,9 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
     `applyLook` in app.js. With the title hidden the body fills the card and centres.
   - Liquid glass covers everything: cards, popups, bars and toasts blur what's behind them;
     controls get the same sheen and edge without blur (the `:where()` list in styles.css:
-    add new controls there). Popups never scroll themselves, only their `.dialog-scroll`
-    does, so the glass rim stays on the frame.
-  - Theme: `public/js/theme.js` sets `data-theme` on `<html>`: the look's own
+    add new controls there). Popups never scroll themselves (`overflow: clip`), only their
+    `.dialog-scroll` does, so the glass rim stays on the frame.
+  - Theme: `public/js/theme.js` sets `data-page` on `<html>`: the look's own
     light / dark choice, or (auto) light between sunrise and sunset, dark otherwise. Uses saved coordinates in
     `localStorage["morningboard:coords"]` if a widget stored them, else estimates from
     the time zone. `?theme=light|dark` forces one for testing.
@@ -100,7 +105,7 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
 ## Widgets
 Client-only: greeting + clock, to-do, daily message (type `note`: a
 message a day, your own, or a sticky note; note.js fits the text to the card), countdown, daily checklist
-(items in settings; card is a green ring filling clockwise with "done/total" in the
+(items in settings; card is a green ring filling clockwise with just "done/total" in the
 middle; clicking opens a liquid-glass popup table (except with solid glass), dates × tasks, with a
 checkbox per cell; history kept locally in `state.log` and synced to Supabase when
 signed in, failed saves queued in `state.pending`),

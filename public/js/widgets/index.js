@@ -6,6 +6,7 @@
 //   fields: [{ key, label, type: 'text'|'textarea'|'select'|'date'|'checkbox'|'color'|'range', options? }],
 //   cache?: ['key', …],                      // state that is only downloaded data: not synced to the account
 //   defaultLook?: { title, bare, … },        // starting widget.look
+//   setup?: { title, hint, start, build(field), check(settings) }  // popup before it's added
 //   editor?(field) -> { el, stop }           // own settings layout; field(key) builds one of `fields`
 //   initialState?: () => ({ ... }),
 //   render(body, widget, api) -> optional cleanup function

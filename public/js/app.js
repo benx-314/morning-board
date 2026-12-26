@@ -121,7 +121,7 @@ function settle(fixed) {
 
 // ---------- board state ----------
 
-function makeWidget(type) {
+function makeWidget(type, settings) {
   const def = byType[type];
   return {
     id: uid(),
@@ -130,14 +130,14 @@ function makeWidget(type) {
     h: (PRESETS[def.defaultSize] || PRESETS.small)[1],
     x: 0,
     y: 0,
-    settings: { ...def.defaults },
+    settings: { ...def.defaults, ...settings },
     state: def.initialState ? def.initialState() : {},
     ...(def.defaultLook ? { look: { ...def.defaultLook } } : {}),
   };
 }
 
 function defaultBoard() {
-  const widgets = ['greeting', 'todo', 'note', 'countdown'].map(makeWidget);
+  const widgets = ['greeting', 'todo', 'note', 'countdown'].map((type) => makeWidget(type));
   packAll(widgets);
   return { version: 2, widgets };
 }
@@ -355,6 +355,7 @@ function applyLook(widget, card) {
   card.dataset.title = own.title || 'board';
   card.dataset.align = own.align || '';
   card.toggleAttribute('data-bare', !!own.bare);
+  card.toggleAttribute('data-own-font', !!own.font);
   if (own.font) loadFonts([own.font]);
   set('--font', own.font && stack(own.font));
   set('--font-title', own.font && stack(own.font));
@@ -437,7 +438,7 @@ function render() {
   applyLayout();
 }
 
-// Dashed cells shown in edit mode (wide screens). Widgets can go anywhere, gaps
+// The cells, shown while a widget is being moved (wide screens). Widgets can go anywhere, gaps
 // included, so the cells fill the screen and leave two spare rows below the lowest widget.
 function drawGuides() {
   grid.querySelectorAll('.guide').forEach((g) => g.remove());
@@ -662,8 +663,8 @@ function setSize(id, cw, ch) {
   });
 }
 
-function addWidget(type) {
-  const w = makeWidget(type);
+function addWidget(type, settings) {
+  const w = makeWidget(type, settings);
   Object.assign(w, firstFree(w, board.widgets));
   board.widgets.push(w);
   const card = buildCard(w);
@@ -712,14 +713,50 @@ function hideToast() {
 document.getElementById('add-widget').addEventListener('click', () => {
   pickerList.replaceChildren(...WIDGETS.map((def) =>
     h('li', {},
-      h('button', { type: 'button', onclick: () => { picker.close(); addWidget(def.type); } },
+      h('button', { type: 'button', onclick: () => { picker.close(); if (def.setup) openSetup(def); else addWidget(def.type); } },
         h('span', { class: 'picker-icon' }, icon(def.type)),
         h('strong', {}, def.title),
         h('span', { class: 'picker-desc' }, def.description)))));
   picker.showModal();
 });
 
+// Widgets with a `setup` ask something first (news: which topics).
+const setupDialog = document.getElementById('setup');
+function openSetup(def) {
+  const start = { ...def.defaults, ...def.setup.start };
+  const field = (key) => fieldFor(def.fields.find((f) => f.key === key), start[key]);
+  const msg = h('p', { class: 'setup-msg', role: 'alert' });
+  const form = h('form', { class: 'dialog-inner', novalidate: '', onsubmit: (e) => {
+    e.preventDefault();
+    const settings = { ...start, ...readFields(def, form) };
+    const wrong = def.setup.check?.(settings);
+    if (wrong) { msg.textContent = wrong; return; }
+    setupDialog.close();
+    addWidget(def.type, settings);
+  } },
+  h('header', { class: 'dialog-head' }, h('h2', { id: 'setup-title' }, def.setup.title),
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => setupDialog.close() }, '✕')),
+  h('div', { class: 'dialog-scroll' }, h('p', { class: 'muted', style: 'margin:0 0 14px' }, def.setup.hint), def.setup.build(field), msg),
+  h('footer', { class: 'dialog-foot' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Add widget')));
+  form.addEventListener('change', () => { msg.textContent = ''; });
+  setupDialog.replaceChildren(form);
+  setupDialog.showModal();
+}
+setupDialog.addEventListener('click', (e) => { if (e.target === setupDialog) setupDialog.close(); });
+
 // ---------- settings ----------
+
+// The settings a form holds (only the fields it shows).
+function readFields(def, form) {
+  const data = new FormData(form);
+  const out = {};
+  for (const f of def.fields) {
+    const name = `s_${f.key}`;
+    if (!form.elements[name]) continue;
+    out[f.key] = f.type === 'checkbox' ? data.has(name) : f.type === 'range' ? Number(data.get(name)) : String(data.get(name) ?? '').trim();
+  }
+  return out;
+}
 
 let editingId = null;
 
@@ -929,10 +966,7 @@ settingsForm.addEventListener('submit', (e) => {
   const widget = find(editingId);
   if (!widget) return settingsDialog.close();
   const data = new FormData(settingsForm);
-  for (const f of byType[widget.type].fields) {
-    const name = `s_${f.key}`;
-    widget.settings[f.key] = f.type === 'checkbox' ? data.has(name) : f.type === 'range' ? Number(data.get(name)) : String(data.get(name) ?? '').trim();
-  }
+  Object.assign(widget.settings, readFields(byType[widget.type], settingsForm));
   readLook(widget, data);
   applyLook(widget, cardFor(widget.id));
   setSize(widget.id, Number(data.get('size_w')), Number(data.get('size_h')));

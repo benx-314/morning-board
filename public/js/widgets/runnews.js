@@ -1,4 +1,4 @@
-import { newsFeed, COUNT_FIELD } from '../newsfeed.js';
+import { newsFeed, LIST_FIELDS, LIST_DEFAULTS } from '../newsfeed.js';
 
 // Running news from RSS feeds, fetched through /api/running-news (see api/running-news.js).
 const SOURCES = [
@@ -14,8 +14,8 @@ export default {
   title: 'Running news',
   description: 'Latest headlines from running and racing sites.',
   defaultSize: 'medium',
-  defaults: { src_letsrun: true, src_canrun: true, src_irunfar: true, src_rw: false, count: '8' },
-  fields: [...SOURCES.map(([id, label]) => ({ key: `src_${id}`, label, type: 'checkbox' })), COUNT_FIELD],
+  defaults: { src_letsrun: true, src_canrun: true, src_irunfar: true, src_rw: false, ...LIST_DEFAULTS },
+  fields: [...SOURCES.map(([id, label]) => ({ key: `src_${id}`, label, type: 'checkbox' })), ...LIST_FIELDS],
   initialState: () => ({ items: [], key: '', at: 0 }),
 
   render(body, widget, api) {

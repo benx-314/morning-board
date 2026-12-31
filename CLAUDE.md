@@ -9,7 +9,8 @@ browser (localStorage). Signing in (Board settings) syncs the whole board to Sup
   `public/`. Dark theme by default; must work on phones with no horizontal scroll.
   - No header: the page is only the widget grid. **Press and hold anywhere** (not on a
     control) for ~0.9 s: a light ring fills clockwise from 12 o'clock, then edit mode
-    opens. Edit mode shows per-card settings (sliders icon) and remove, and
+    opens. In edit mode a click on a widget (or Enter) opens its settings and a drag
+    moves it; it also shows per-card settings (sliders icon) and remove buttons, and
     a bottom bar with "+ Add widget", "Settings" (board settings) and "Done" (Esc or
     another hold also exits).
   - Layout: 4-column grid; each widget stores a cell `x, y` and a size `w × h` in cells

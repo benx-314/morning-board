@@ -387,6 +387,7 @@ function buildCard(widget) {
   applyLook(widget, card);
   fitResize.observe(card.querySelector('.card-body'));
   card.addEventListener('pointerdown', (e) => startDrag(e, widget.id));
+  card.addEventListener('click', (e) => clickToEdit(e, widget.id));
   card.addEventListener('keydown', (e) => keyMove(e, widget.id));
   return card;
 }
@@ -471,7 +472,7 @@ function setEditing(on) {
   emptyMsg.hidden = board.widgets.length > 0 || on;
   drawGuides();
   if (on) {
-    showToast('Drag widgets to move them. Arrow keys work too.');
+    showToast('Click a widget to edit it, or drag it to move it.');
     document.getElementById('edit-done').focus({ preventScroll: true });
   } else {
     hideToast();
@@ -539,6 +540,8 @@ document.addEventListener('contextmenu', (e) => { if (hold || editing) e.prevent
 // ---------- dragging (edit mode) ----------
 
 let drag = null;
+let dragged = false; // whether the last press on a widget moved it, so it wasn't a click
+const DRAG_START = 6; // px
 const dropMarker = h('div', { class: 'drop-marker', 'aria-hidden': 'true' });
 
 function gridMetrics() {
@@ -557,9 +560,9 @@ function startDrag(e, id) {
   const card = cardFor(id);
   const rect = card.getBoundingClientRect();
   e.preventDefault();
+  dragged = false;
   card.setPointerCapture(e.pointerId);
   drag = { id, card, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, offX: e.clientX - rect.left, offY: e.clientY - rect.top, target: null };
-  card.classList.add('dragging');
   card.addEventListener('pointermove', onDragMove);
   card.addEventListener('pointerup', endDrag);
   card.addEventListener('pointercancel', endDrag);
@@ -568,6 +571,9 @@ function startDrag(e, id) {
 function onDragMove(e) {
   if (!drag || e.pointerId !== drag.pointerId) return;
   const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+  if (!dragged && Math.hypot(dx, dy) < DRAG_START) return;
+  dragged = true;
+  drag.card.classList.add('dragging');
   drag.card.style.transform = `translate(${dx}px, ${dy}px)`;
   const w = find(drag.id);
 
@@ -606,6 +612,7 @@ function endDrag(e) {
   dropMarker.remove();
   grid.querySelectorAll('.drop-before, .drop-after').forEach((c) => c.classList.remove('drop-before', 'drop-after'));
   drag = null;
+  if (!dragged) return;
 
   flip(() => {
     card.classList.remove('dragging');
@@ -625,8 +632,15 @@ function endDrag(e) {
   });
 }
 
+// In edit mode a click anywhere on a widget opens its settings.
+function clickToEdit(e, id) {
+  if (!editing || dragged || e.target.closest('button')) return;
+  openSettings(id);
+}
+
 function keyMove(e, id) {
   if (!editing || e.target !== e.currentTarget) return;
+  if (e.key === 'Enter') { e.preventDefault(); openSettings(id); return; }
   const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!delta) return;
   e.preventDefault();
